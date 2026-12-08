@@ -2184,8 +2184,10 @@
         '<img src="' + photoSrc(k) + '" alt=""></button>';
     }).join('');
     var multi = keys.length > 1;
-    $('#photoPrev').hidden = !multi;
-    $('#photoNext').hidden = !multi;
+    var prev = $('#photoPrev');
+    var next = $('#photoNext');
+    if (prev) prev.hidden = !multi;
+    if (next) next.hidden = !multi;
   }
 
   function stepPhoto(delta) {

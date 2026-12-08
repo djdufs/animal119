@@ -146,10 +146,11 @@ function mapLedger(row) {
 }
 function mapArchive(row) {
   const keys = archiveKeysOf(row);
+  const cover = row.photo_key && keys.indexOf(row.photo_key) !== -1 ? row.photo_key : (keys[0] || null);
   return {
     id: row.id, date: row.date, title: row.title, category: row.category,
     crew: row.crew, people: row.people, summary: row.summary,
-    photoKey: keys[0] || null,
+    photoKey: cover,
     photoKeys: keys,
     photos: keys.map((k) => '/api/media/' + k),
   };
@@ -829,6 +830,13 @@ async function handleAdminScheduleDelete(request, env, scheduleId) {
   if (!target) return fail('일정을 찾을 수 없어요.', 404);
 
   await env.DB.prepare('DELETE FROM signups WHERE schedule_id = ?1').bind(scheduleId).run();
+  /* 출석 기록도 정리하고, 이미 더해 둔 참여 횟수·시간을 되돌린다. */
+  const { results: attRows } = await env.DB.prepare('SELECT member_id, hours FROM schedule_attendance WHERE schedule_id = ?1').bind(scheduleId).all();
+  for (const row of attRows || []) {
+    await env.DB.prepare('UPDATE members SET joins = MAX(0, joins - 1), hours = MAX(0, hours - ?1) WHERE id = ?2')
+      .bind(row.hours == null ? 0 : row.hours, row.member_id).run();
+  }
+  await env.DB.prepare('DELETE FROM schedule_attendance WHERE schedule_id = ?1').bind(scheduleId).run();
   await env.DB.prepare('DELETE FROM schedules WHERE id = ?1').bind(scheduleId).run();
 
   const [schedules, sum] = await Promise.all([loadSchedules(env, guard.me.id), summary(env)]);
@@ -1141,6 +1149,16 @@ export default {
         if (method === 'POST') return handleAdminScheduleCreate(request, env);
       }
       if (method === 'POST' && path === '/api/admin/schedule') return handleAdminScheduleCreate(request, env);
+      m = path.match(/^\/api\/admin\/schedules\/([^/]+)\/attendance$/);
+      if (m) {
+        const scheduleId = decodeURIComponent(m[1]);
+        if (method === 'POST') return handleAdminScheduleAttendance(request, env, scheduleId);
+        if (method === 'GET') {
+          const guard = await requireAdmin(request, env);
+          if (guard.error) return guard.error;
+          return json({ attendance: await loadAttendance(env, scheduleId) });
+        }
+      }
       m = path.match(/^\/api\/admin\/schedules\/([^/]+)\/signups\/([^/]+)$/);
       if (m) {
         const scheduleId = decodeURIComponent(m[1]);
