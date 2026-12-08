@@ -1094,11 +1094,13 @@
     // 관리자 모드 (대표만)
     var admin = me.admin ? renderAdminMode() : '';
 
+    // 대표는 관리자 모드를 수첩 위에 먼저 보여 준다.
     body.innerHTML = '<div class="dash-stack">' +
+      admin +
       '<div class="dash-stack" style="grid-column:1/-1;gap:16px;display:grid">' +
         passport + stampCard +
       '</div>' +
-      ledgerCard + signupCard + admin +
+      ledgerCard + signupCard +
     '</div>';
   }
 
