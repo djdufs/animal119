@@ -18,6 +18,25 @@ const KINDS = ['회비', '후원', '지출', '물품'];
 const CATEGORIES = ['보호소 봉사', '산책', '캠페인', '후원', '기타'];
 const STATUSES = ['pending', 'active', 'rejected'];
 
+/* 아이디·비밀번호 규칙 (프론트 안내 문구와 반드시 같게 유지) */
+const USERNAME_RE = /^[a-z0-9_]{4,20}$/;
+const USERNAME_RULE = '아이디는 영문 소문자·숫자·밑줄(_)로 4~20자로 정해 주세요.';
+const PASSWORD_RULE = '비밀번호는 영문과 숫자를 모두 넣어 8자 이상으로 정해 주세요.';
+function normalizeUsername(value) {
+  return String(value == null ? '' : value).trim().toLowerCase();
+}
+function strongPassword(value) {
+  const pw = String(value == null ? '' : value);
+  return pw.length >= 8 && /[A-Za-z]/.test(pw) && /\d/.test(pw);
+}
+/* password(신규) / pin(구버전 호환) 어느 쪽으로 와도 받아 줍니다. */
+function passwordOf(body) {
+  if (!body) return '';
+  if (body.password != null && String(body.password) !== '') return String(body.password).slice(0, 72);
+  if (body.pin != null && String(body.pin) !== '') return String(body.pin).slice(0, 72);
+  return '';
+}
+
 /* 모임소개·히어로·푸터 문구 기본값 (site_settings 테이블, 대표가 직접 수정) */
 const ABOUT_DEFAULTS = {
   heroKicker: '청년 자원봉사 · 반려문화',
@@ -35,7 +54,7 @@ const ABOUT_DEFAULTS = {
   joinNote: '반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.',
   instagram: 'ani_mal119',
   email: 'animal119.crew@gmail.com',
-  hoursNote: '매달 첫째·셋째 일요일 봉사 · 신입 문의 상시',
+  hoursNote: '1~2달에 1회 유동적 봉사 · 신입 문의 상시',
   notice: '신청은 봉사 3일 전까지! 정원이 차면 대기 명단으로 넘어가.',
   footerPlace: '인천 마전동',
   footerLead: '대표 권영진',
@@ -79,6 +98,7 @@ function mapMember(row) {
   return {
     id: row.id,
     name: row.name,
+    username: row.username || '',
     role: row.role,
     admin: !!row.is_admin,
     crew: row.crew,
@@ -251,14 +271,21 @@ async function handlePublic(env) {
 async function handleLogin(request, env) {
   const body = await readJson(request);
   if (!body) return fail('요청 형식이 올바르지 않아요.');
-  const name = String(body.name || '').trim();
-  const pin = String(body.pin || '').trim();
-  if (!name || !/^\d{4}$/.test(pin)) return fail('이름과 PIN 4자리를 확인해 주세요.', 422);
+  /* 아이디 + 비밀번호로 로그인. 예전에 이름 + 4자리 PIN으로 쓰던 계정도
+     그대로 들어올 수 있게 username(없으면 이름)과 기존 pin_hash를 함께 받아 줍니다. */
+  const ident = String(body.username || body.name || '').trim();
+  const password = passwordOf(body);
+  if (!ident || !password) return fail('아이디와 비밀번호를 모두 입력해 주세요.', 422);
 
-  const row = await env.DB.prepare('SELECT * FROM members WHERE name = ?1').bind(name).first();
-  if (!row) return fail('이름이나 PIN이 맞지 않아요.', 401);
-  const hash = await sha256('animal119:' + pin);
-  if (hash !== row.pin_hash) return fail('이름이나 PIN이 맞지 않아요.', 401);
+  const row = await env.DB.prepare(
+    `SELECT * FROM members
+     WHERE lower(username) = lower(?1) OR name = ?1
+     ORDER BY CASE WHEN lower(username) = lower(?1) THEN 0 ELSE 1 END
+     LIMIT 1`
+  ).bind(ident).first();
+  if (!row) return fail('아이디 또는 비밀번호가 맞지 않아요.', 401);
+  const hash = await sha256('animal119:' + password);
+  if (hash !== row.pin_hash) return fail('아이디 또는 비밀번호가 맞지 않아요.', 401);
 
   const status = row.status || 'active';
   if (status === 'pending') {
@@ -282,11 +309,22 @@ async function handleSignup(request, env) {
   const body = await readJson(request);
   if (!body) return fail('요청 형식이 올바르지 않아요.');
   const name = str(body.name, 20);
-  const pin = str(body.pin, 8);
+  const username = normalizeUsername(body.username);
+  const password = passwordOf(body);
   const crew = CREWS.includes(body.crew) ? body.crew : 'chick';
   const memo = str(body.memo, 200);
+  const agreedTerms = body.agreedTerms === true;
+  const agreedPrivacy = body.agreedPrivacy === true;
   if (!name) return fail('이름을 입력해 주세요.', 422);
-  if (!/^\d{4}$/.test(pin)) return fail('PIN은 숫자 4자리로 정해 주세요.', 422);
+  if (!USERNAME_RE.test(username)) return fail(USERNAME_RULE, 422);
+  if (!strongPassword(password)) return fail(PASSWORD_RULE, 422);
+  if (!agreedTerms || !agreedPrivacy) return fail('이용약관과 개인정보 수집 및 이용에 모두 동의해야 가입할 수 있어요.', 400);
+
+  const dupUser = await env.DB.prepare('SELECT id, status FROM members WHERE lower(username) = ?1').bind(username).first();
+  if (dupUser) {
+    if ((dupUser.status || 'active') === 'pending') return fail('이미 가입 신청한 아이디야. 대표 승인을 기다려 줘.', 409);
+    return fail('이미 사용 중인 아이디예요. 다른 아이디로 신청해 줘.', 409);
+  }
 
   const dup = await env.DB.prepare('SELECT id, status FROM members WHERE name = ?1').bind(name).first();
   if (dup) {
@@ -295,11 +333,11 @@ async function handleSignup(request, env) {
   }
 
   const id = newId('m');
-  const pinHash = await sha256('animal119:' + pin);
+  const pinHash = await sha256('animal119:' + password);
   await env.DB.prepare(
-    `INSERT INTO members (id, name, pin_hash, role, is_admin, crew, joins, hours, joined, status, memo)
-     VALUES (?1,?2,?3,?4,0,?5,0,0,?6,'pending',?7)`
-  ).bind(id, name, pinHash, '일반 대원', crew, todayISO(), memo).run();
+    `INSERT INTO members (id, name, username, pin_hash, role, is_admin, crew, joins, hours, joined, status, memo, agreed_at)
+     VALUES (?1,?2,?3,?4,?5,0,?6,0,0,?7,'pending',?8,datetime('now'))`
+  ).bind(id, name, username, pinHash, '일반 대원', crew, todayISO(), memo).run();
 
   const row = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(id).first();
   return json({
@@ -410,9 +448,14 @@ async function handleAdminMemberCreate(request, env) {
   if (!body) return fail('요청 형식이 올바르지 않아요.');
 
   const name = str(body.name, 20);
-  const pin = str(body.pin, 8);
+  const username = normalizeUsername(body.username);
+  const password = passwordOf(body);
   if (!name) return fail('이름을 입력해 주세요.', 422);
-  if (!/^\d{4}$/.test(pin)) return fail('PIN은 숫자 4자리로 정해 주세요.', 422);
+  if (!USERNAME_RE.test(username)) return fail(USERNAME_RULE, 422);
+  if (!strongPassword(password)) return fail(PASSWORD_RULE, 422);
+
+  const dupUser = await env.DB.prepare('SELECT id FROM members WHERE lower(username) = ?1').bind(username).first();
+  if (dupUser) return fail('이미 사용 중인 아이디예요.', 409);
 
   const dup = await env.DB.prepare('SELECT id FROM members WHERE name = ?1').bind(name).first();
   if (dup) return fail('같은 이름의 대원이 이미 있어요.', 409);
@@ -426,12 +469,12 @@ async function handleAdminMemberCreate(request, env) {
   const joins = clampInt(body.joins, 0, 0, 9999);
   const hours = clampInt(body.hours, 0, 0, 99999);
   const joined = isDate(body.joined) ? body.joined : todayISO();
-  const pinHash = await sha256('animal119:' + pin);
+  const pinHash = await sha256('animal119:' + password);
 
   await env.DB.prepare(
-    `INSERT INTO members (id, name, pin_hash, role, is_admin, crew, joins, hours, joined, status, memo)
-     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)`
-  ).bind(id, name, pinHash, role, isAdmin, crew, joins, hours, joined, status, memo).run();
+    `INSERT INTO members (id, name, username, pin_hash, role, is_admin, crew, joins, hours, joined, status, memo)
+     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)`
+  ).bind(id, name, username, pinHash, role, isAdmin, crew, joins, hours, joined, status, memo).run();
 
   const row = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(id).first();
   const [members, sum] = await Promise.all([loadMembers(env), summary(env)]);
@@ -495,10 +538,21 @@ async function handleAdminMemberUpdate(request, env, memberId) {
   if (has('memo')) {
     sets.push('memo = ?'); values.push(str(body.memo, 200));
   }
-  if (has('pin') && str(body.pin, 8)) {
-    const pin = str(body.pin, 8);
-    if (!/^\d{4}$/.test(pin)) return fail('PIN은 숫자 4자리로 정해 주세요.', 422);
-    sets.push('pin_hash = ?'); values.push(await sha256('animal119:' + pin));
+  if (has('username')) {
+    const username = normalizeUsername(body.username);
+    if (!USERNAME_RE.test(username)) return fail(USERNAME_RULE, 422);
+    if (username !== (target.username || '')) {
+      const dup = await env.DB.prepare('SELECT id FROM members WHERE lower(username) = ?1 AND id <> ?2').bind(username, memberId).first();
+      if (dup) return fail('이미 사용 중인 아이디예요.', 409);
+    }
+    sets.push('username = ?'); values.push(username);
+  }
+  if (has('password') || has('pin')) {
+    const password = passwordOf(body);
+    if (password) {
+      if (!strongPassword(password)) return fail(PASSWORD_RULE, 422);
+      sets.push('pin_hash = ?'); values.push(await sha256('animal119:' + password));
+    }
   }
 
   if (!sets.length) return fail('바꿀 내용이 없어요.', 422);

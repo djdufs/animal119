@@ -1,9 +1,10 @@
 -- animal 119 · D1 스키마 (animal119-db)
--- PIN은 'animal119:' + PIN 의 SHA-256 해시로 저장합니다.
+-- 로그인은 아이디(username) + 비밀번호. 비밀번호는 'animal119:' + 비밀번호 의 SHA-256 해시(pin_hash)로 저장합니다.
 
 CREATE TABLE IF NOT EXISTS members (
   id        TEXT PRIMARY KEY,
   name      TEXT NOT NULL UNIQUE,
+  username  TEXT UNIQUE,
   pin_hash  TEXT NOT NULL,
   role      TEXT NOT NULL DEFAULT '일반 대원',
   is_admin  INTEGER NOT NULL DEFAULT 0,
@@ -13,6 +14,7 @@ CREATE TABLE IF NOT EXISTS members (
   joined    TEXT NOT NULL,
   status    TEXT NOT NULL DEFAULT 'active',
   memo      TEXT NOT NULL DEFAULT '',
+  agreed_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -73,6 +75,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_signups_schedule ON signups (schedule_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_members_username ON members (lower(username));
 CREATE INDEX IF NOT EXISTS idx_schedules_date ON schedules (date);
 CREATE INDEX IF NOT EXISTS idx_archives_date ON archives (date);
 CREATE INDEX IF NOT EXISTS idx_sessions_member ON sessions (member_id);

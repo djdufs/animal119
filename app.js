@@ -10,13 +10,13 @@
   var CREW_ORDER = ['chick', 'bichon', 'firefighter', 'hamster', 'calico'];
   var CREW = {
     chick: {
-      id: 'chick', name: '병아리', nick: '삐약', role: '새내기 탐험가',
+      id: 'chick', name: '삐약이', nick: '삐약', role: '새내기 탐험가',
       color: '#6C8CD5', tint: '#E7EDFB', img: 'assets/crew-chick.png',
       desc: '궁금한 게 많아서 제일 먼저 달려가는 타입. 낯선 곳에서도 먼저 인사하고, 새로 온 대원에게 먼저 말을 걸어. 마을의 분위기를 밝히는 에너지 담당이야.',
       tags: ['먼저 인사하기', '새 대원 길잡이', '현장 분위기 메이커']
     },
     bichon: {
-      id: 'bichon', name: '비숑', nick: '몽글', role: '다정한 돌봄 요원',
+      id: 'bichon', name: '밥톨이', nick: '몽글', role: '다정한 돌봄 요원',
       color: '#E8C34A', tint: '#FBF3D4', img: 'assets/crew-bichon.png',
       desc: '아이들의 기분을 먼저 알아채는 타입. 손이 느려도 마음이 먼저 가 있어서, 겁먹은 아이도 네 앞에서는 금세 마음을 열어.',
       tags: ['아이 마음 읽기', '포근한 돌봄', '칭찬 부자']
@@ -28,13 +28,13 @@
       tags: ['힘 쓰는 일 1순위', '안전 수칙 준수', '위기 상황 침착']
     },
     hamster: {
-      id: 'hamster', name: '햄스터', nick: '호드득', role: '꼼꼼 기록 담당',
+      id: 'hamster', name: '햄식이', nick: '호드득', role: '꼼꼼 기록 담당',
       color: '#63BF9B', tint: '#DFF4EA', img: 'assets/crew-hamster.png',
       desc: '명단, 준비물, 사진, 회비까지 빠짐없이 챙기는 타입. 눈에 안 보이는 일을 조용히 해내서 마을이 굴러가게 만드는 사람이야.',
       tags: ['기록·정산 담당', '준비물 체크', '마무리 깔끔']
     },
     calico: {
-      id: 'calico', name: '삼색고양이', nick: '나비', role: '마을 안내 대장',
+      id: 'calico', name: '삼식이', nick: '나비', role: '마을 안내 대장',
       color: '#A87FC9', tint: '#F0E4F8', img: 'assets/crew-calico.png',
       desc: '길을 잃은 사람을 먼저 알아보고 안내하는 타입. 펫티켓도, 보호소 규칙도 설명을 잘해서 캠페인 부스에서 제일 바쁜 대원이야.',
       tags: ['안내·설명 잘함', '펫티켓 전도사', '일정 정리']
@@ -69,7 +69,7 @@
     joinNote: '반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.',
     instagram: 'ani_mal119',
     email: 'animal119.crew@gmail.com',
-    hoursNote: '매달 첫째·셋째 일요일 봉사 · 신입 문의 상시',
+    hoursNote: '1~2달에 1회 유동적 봉사 · 신입 문의 상시',
     notice: '신청은 봉사 3일 전까지! 정원이 차면 대기 명단으로 넘어가.',
     footerPlace: '인천 마전동',
     footerLead: '대표 권영진'
@@ -78,6 +78,59 @@
   var CREW_OPTIONS = CREW_ORDER.map(function (id) {
     return { value: id, label: CREW[id].name + ' · ' + CREW[id].nick };
   });
+
+  /* ----------------------------- 약관 / 개인정보 동의 전문 ----------------------------- */
+  var LEGAL = {
+    terms: {
+      title: '이용약관',
+      sub: 'animal 119 · 청년 자원봉사 · 반려문화 모임',
+      intro: 'animal 119(이하 “모임”)가 운영하는 대원 공간(애니멀119.site, 이하 “사이트”)을 이용할 때 적용되는 약관이야.',
+      sections: [
+        { h: '제1조 (목적)', p: '이 약관은 사이트의 이용 조건과 절차, 대원과 모임의 권리·의무를 정하는 것을 목적으로 해.' },
+        { h: '제2조 (대원 자격과 가입)', p: '1. 사이트는 만 19세 이상 청년을 대상으로 해.\n2. 가입 신청 후 모임 대표의 승인을 받아야 대원으로 활동할 수 있어.\n3. 승인 전에는 대원 전용 화면(내 수첩·봉사 일정·회비 통장·대원 목록)을 이용할 수 없어.\n4. 이름·아이디·활동 기록을 사실과 다르게 등록하면 승인이 취소되거나 계정이 삭제될 수 있어.' },
+        { h: '제3조 (아이디·비밀번호 관리)', p: '1. 아이디는 1인 1개이고, 비밀번호는 본인이 직접 관리해.\n2. 비밀번호를 다른 사람에게 알려 주거나 빌려 주어 생긴 불이익은 본인이 부담해.' },
+        { h: '제4조 (대원의 준수사항)', p: '1. 보호소와 봉사 현장의 안전 수칙·보호소 규칙을 지켜.\n2. 반려동물과 다른 대원을 존중하고, 촬영과 게시는 당사자와 보호소의 동의를 받아.\n3. 봉사 신청 후 참석이 어려우면 봉사 3일 전까지 취소해.\n4. 회비·후원금은 모임 목적 외로 쓰지 않고, 정산 내역은 사이트에 공개돼.\n5. 다른 대원의 개인정보를 모임 활동 목적 외로 쓰거나 외부에 알리지 않아.' },
+        { h: '제5조 (게시물)', p: '1. 대원이 올린 봉사 후기·사진의 책임은 올린 사람에게 있어.\n2. 다른 사람의 권리를 침해하거나 모임 목적에 맞지 않는 게시물은 미리 알리고 내릴 수 있어.' },
+        { h: '제6조 (이용 제한과 탈퇴)', p: '1. 약관을 어기거나 봉사 활동을 방해하면 활동이 제한되거나 대원 자격을 잃을 수 있어.\n2. 탈퇴를 원하면 모임 대표에게 알려 주면 되고, 계정과 개인정보는 바로 파기돼.' },
+        { h: '제7조 (약관의 변경)', p: '약관이 바뀌면 사이트 공지로 미리 알리고, 바뀐 약관은 공지한 날부터 적용돼.' }
+      ],
+      foot: '부칙 · 이 약관은 2026년 12월 8일부터 적용해.'
+    },
+    privacy: {
+      title: '개인정보 수집 및 이용 동의',
+      sub: 'animal 119',
+      intro: 'animal 119는 대원 가입과 봉사 활동 관리를 위해 아래와 같이 개인정보를 수집·이용해.',
+      sections: [
+        { h: '1. 수집하는 항목', p: '· 필수: 아이디, 비밀번호(암호화 해시로만 저장), 이름\n· 선택: 한 줄 소개(메모)\n· 활동 과정에서 생기는 정보: 봉사 참여 기록(신청·출석·봉사시간), 회비 납부와 정산 기록, 앨범에 올린 사진' },
+        { h: '2. 이용 목적', p: '· 대원 본인 확인과 로그인\n· 가입 신청 승인·거절 같은 대원 관리\n· 봉사 일정 신청·출석 확인·참여 이력 관리\n· 회비와 후원금의 투명한 정산·공개\n· 모임 공지 전달' },
+        { h: '3. 보유 및 이용 기간', p: '· 원칙: 회원 탈퇴 또는 계정 삭제 때까지\n· 탈퇴·삭제를 요청하면 지체 없이(같은 날) 파기해. 다만 회비 정산 기록처럼 관계 법령에 따라 보관해야 하는 기록은 해당 기간 동안 보관해.' },
+        { h: '4. 동의를 거부할 권리', p: '동의는 거부할 수 있어. 다만 위 항목은 가입과 대원 활동에 꼭 필요한 정보라서, 거부하면 회원가입과 대원 공간 이용이 제한돼.' },
+        { h: '5. 개인정보 보호', p: '· 비밀번호는 되돌릴 수 없는 해시로 저장하고 원문은 보관하지 않아.\n· 개인정보는 모임 운영 목적 외로 쓰지 않고 외부에 팔거나 넘기지 않아.' }
+      ],
+      foot: '문의 · animal119.crew@gmail.com'
+    }
+  };
+
+  function openLegal(key) {
+    var doc = LEGAL[key] || LEGAL.terms;
+    var modal = $('#legalModal');
+    if (!modal) return;
+    $('#legalTitle').textContent = doc.title;
+    $('#legalSub').textContent = doc.sub;
+    var html = '';
+    if (doc.intro) html += '<p class="legal-intro">' + esc(doc.intro) + '</p>';
+    html += (doc.sections || []).map(function (s) {
+      return '<section class="legal-sec"><h4>' + esc(s.h) + '</h4><p>' + esc(s.p).replace(/\n/g, '<br>') + '</p></section>';
+    }).join('');
+    if (doc.foot) html += '<p class="legal-foot">' + esc(doc.foot) + '</p>';
+    $('#legalBody').innerHTML = html;
+    $('#legalBody').scrollTop = 0;
+    modal.hidden = false;
+  }
+  function closeLegal() {
+    var modal = $('#legalModal');
+    if (modal) modal.hidden = true;
+  }
 
   /* ----------------------------- 빈 상태 데이터 ----------------------------- */
   // 실서비스에는 더미 데이터가 없다. 서버에 닿지 않으면 빈 상태로 보여 준다.
@@ -1006,7 +1059,7 @@
 
       ctx.fillStyle = '#7B6957';
       ctx.font = '700 21px ' + FONT_STACK;
-      ctx.fillText('1365 자원봉사 실적 인증 · animal 119', 60, H - 66);
+      ctx.fillText('animal 119 · 청년 자원봉사 · 반려문화 모임', 60, H - 66);
       ctx.fillStyle = '#4A3728';
       ctx.font = '800 20px ' + FONT_STACK;
       ctx.fillText('@ani_mal119', 60, H - 34);
@@ -1121,7 +1174,7 @@
         '<div class="passport-stat"><b>' + me.hours + 'h</b><span>누적 봉사</span></div>' +
         '<div class="passport-stat"><b>' + longDate(me.joined).slice(2) + '</b><span>입단일</span></div>' +
       '</div>' +
-      '<p class="passport-note">🪪 1365 자원봉사 포털 실적 인증 · 매월 말 일괄 등록</p>' +
+      '<p class="passport-note">🪪 animal 119 대원 여권</p>' +
       '<div class="picker-label">내 크루 캐릭터</div>' +
       '<div class="crew-picker">' + CREW_ORDER.map(function (id) {
         var c = CREW[id];
@@ -1355,7 +1408,7 @@
         '<img class="ai-avatar" src="' + crewImg(m.crew) + '" alt="">' +
         '<div class="ai-info">' +
           '<div class="m-name">' + esc(m.name) + ' <span class="badge-status">승인 대기</span></div>' +
-          '<div class="m-meta">' + esc(crewOf(m.crew).name) + ' 크루 · 신청 ' + esc(m.joined || '') + '</div>' +
+          '<div class="m-meta">' + (m.username ? '<span class="m-username">@' + esc(m.username) + '</span> · ' : '') + esc(crewOf(m.crew).name) + ' 크루 · 신청 ' + esc(m.joined || '') + '</div>' +
           (m.memo ? '<div class="m-memo">“' + esc(m.memo) + '”</div>' : '') +
         '</div>' +
       '</div>' +
@@ -1376,7 +1429,7 @@
         '<div class="ai-info">' +
           '<div class="m-name">' + esc(m.name) +
             (m.admin ? ' <span class="badge-admin">관리자</span>' : '') + statusTag + '</div>' +
-          '<div class="m-meta">' + esc(m.role) + ' · ' + esc(crewOf(m.crew).name) + ' · ' + m.joins + '회 · ' + m.hours + '시간</div>' +
+          '<div class="m-meta">' + (m.username ? '<span class="m-username">@' + esc(m.username) + '</span> · ' : '') + esc(m.role) + ' · ' + esc(crewOf(m.crew).name) + ' · ' + m.joins + '회 · ' + m.hours + '시간</div>' +
           (m.memo ? '<div class="m-memo">“' + esc(m.memo) + '”</div>' : '') +
         '</div>' +
       '</div>' +
@@ -1678,7 +1731,8 @@
     var m = member || {};
     var fields = [
       { name: 'name', label: '이름', value: m.name || '', maxlength: 20, placeholder: '예: 홍길동' },
-      { name: 'pin', label: editing ? '새 PIN 4자리 (바꿀 때만)' : 'PIN 4자리', value: '', maxlength: 4, inputmode: 'numeric', placeholder: '••••' },
+      { name: 'username', label: '아이디', value: m.username || '', maxlength: 20, placeholder: '예: happy_dog', help: '영문 소문자·숫자·밑줄(_) 4~20자' },
+      { name: 'password', label: editing ? '새 비밀번호 (바꿀 때만)' : '비밀번호', type: 'password', value: '', maxlength: 72, placeholder: '영문+숫자 8자 이상', help: editing ? '비우면 지금 비밀번호 그대로 둬.' : '영문과 숫자를 모두 넣어 8자 이상' },
       { name: 'role', label: '역할', type: 'select', value: m.role || '일반 대원', options: ROLE_OPTIONS },
       { name: 'crew', label: '크루', type: 'select', value: m.crew || 'chick', options: CREW_OPTIONS },
       { name: 'joins', label: '참여 횟수', type: 'number', min: 0, max: 9999, value: m.joins != null ? m.joins : 0 },
@@ -1690,16 +1744,16 @@
 
     openFormModal({
       title: editing ? '대원 정보 수정' : '새 대원 추가',
-      sub: editing ? (m.name + ' 대원의 정보를 고쳐.') : '이름과 PIN 4자리만 있으면 바로 추가돼.',
+      sub: editing ? (m.name + ' 대원의 정보를 고쳐.') : '이름·아이디·비밀번호만 있으면 바로 추가돼.',
       submitLabel: editing ? '수정 저장' : '대원 추가',
       fields: fields,
       onSubmit: function (data) {
         var payload = {
-          name: data.name, role: data.role, crew: data.crew,
+          name: data.name, username: data.username, role: data.role, crew: data.crew,
           joins: Number(data.joins || 0), hours: Number(data.hours || 0),
           memo: data.memo, admin: !!data.admin
         };
-        if (data.pin) payload.pin = data.pin;
+        if (data.password) payload.password = data.password;
         if (editing && data.status) payload.status = data.status;
         var path = editing ? '/api/admin/members/' + encodeURIComponent(m.id) : '/api/admin/members';
         return api(path, { method: editing ? 'PATCH' : 'POST', body: payload }).then(function (res) {
@@ -1981,21 +2035,21 @@
     $('#loginError').hidden = true;
     $('#signupError').hidden = true;
     switchAuthTab('login');
-    setTimeout(function () { $('#loginName').focus(); }, 40);
+    setTimeout(function () { $('#loginUsername').focus(); }, 40);
   }
   function closeLogin() {
     $('#loginModal').hidden = true;
   }
   function showLoginError(msg) {
     var err = $('#loginError');
-    err.textContent = msg || '이름이나 PIN이 맞지 않아. 다시 확인해 줘.';
+    err.textContent = msg || '아이디 또는 비밀번호가 맞지 않아. 다시 확인해 줘.';
     err.hidden = false;
   }
 
-  function doLogin(name, pin) {
+  function doLogin(username, password) {
     var submit = $('#loginForm button[type="submit"]');
     if (submit) { submit.disabled = true; submit.textContent = '여는 중…'; }
-    api('/api/login', { method: 'POST', body: { name: name, pin: pin } })
+    api('/api/login', { method: 'POST', body: { username: username, password: password } })
       .then(function (data) {
         token = data.token;
         try { localStorage.setItem(TOKEN_KEY, token); } catch (err) { /* 무시 */ }
@@ -2017,7 +2071,7 @@
           showLoginError('대표 승인 대기 중이야. 승인되면 로그인할 수 있어!');
           return;
         }
-        if (err.status === 401) { showLoginError('이름이나 PIN이 맞지 않아. 다시 확인해 줘.'); return; }
+        if (err.status === 401) { showLoginError('아이디 또는 비밀번호가 맞지 않아. 다시 확인해 줘.'); return; }
         if (err.status === 403) { showLoginError(err.message || '지금은 로그인할 수 없어. 대표에게 문의해 줘.'); return; }
         showLoginError('서버에 연결하지 못했어. 잠시 뒤 다시 시도해 줘.');
       })
@@ -2026,29 +2080,49 @@
       });
   }
 
+  var USERNAME_RE = /^[a-z0-9_]{4,20}$/;
+  var PASSWORD_RULE = '비밀번호는 영문과 숫자를 모두 넣어 8자 이상으로 정해 줘.';
+  function strongPassword(pw) {
+    return typeof pw === 'string' && pw.length >= 8 && /[A-Za-z]/.test(pw) && /\d/.test(pw);
+  }
+
   function doSignup(form) {
     var name = $('#signupName').value.trim();
-    var pin = $('#signupPin').value.trim();
-    var crew = $('#signupCrew').value;
+    var username = $('#signupUsername').value.trim().toLowerCase();
+    var password = $('#signupPassword').value;
+    var password2 = $('#signupPassword2').value;
     var memo = $('#signupMemo').value.trim();
+    var agreedTerms = !!($('#agreeTerms') && $('#agreeTerms').checked);
+    var agreedPrivacy = !!($('#agreePrivacy') && $('#agreePrivacy').checked);
     var errEl = $('#signupError');
     errEl.hidden = true;
-    if (!name) { errEl.textContent = '이름을 입력해 줘.'; errEl.hidden = false; return; }
-    if (!/^\d{4}$/.test(pin)) { errEl.textContent = 'PIN은 숫자 4자리로 정해 줘.'; errEl.hidden = false; return; }
+    function showErr(msg) { errEl.textContent = msg; errEl.hidden = false; }
+    if (!USERNAME_RE.test(username)) { showErr('아이디는 영문 소문자·숫자·밑줄(_)로 4~20자로 정해 줘.'); return; }
+    if (!strongPassword(password)) { showErr(PASSWORD_RULE); return; }
+    if (password !== password2) { showErr('비밀번호 확인이 달라. 똑같이 입력해 줘.'); return; }
+    if (!name) { showErr('이름을 입력해 줘.'); return; }
+    if (!agreedTerms || !agreedPrivacy) { showErr('이용약관과 개인정보 수집 및 이용에 모두 동의해야 가입할 수 있어.'); return; }
 
     var submit = form.querySelector('button[type="submit"]');
     if (submit) { submit.disabled = true; submit.textContent = '신청 중…'; }
-    api('/api/signup', { method: 'POST', body: { name: name, pin: pin, crew: crew, memo: memo } })
+    api('/api/signup', {
+      method: 'POST',
+      body: {
+        username: username, password: password, name: name, memo: memo,
+        agreedTerms: agreedTerms, agreedPrivacy: agreedPrivacy
+      }
+    })
       .then(function (res) {
         form.reset();
         switchAuthTab('login');
+        $('#loginUsername').value = username;
+        $('#agreeAll').checked = false;
         showAuthNotice('✅ ' + (res.message || '가입 신청 완료! 대표 승인 후 로그인할 수 있어.'));
         toast('가입 신청 완료! 대표 승인을 기다려 줘.');
       })
       .catch(function (err) {
-        if (err.status === 409) { errEl.textContent = err.message; errEl.hidden = false; return; }
-        errEl.textContent = err.message || '가입 신청을 보내지 못했어. 잠시 뒤 다시 시도해 줘.';
-        errEl.hidden = false;
+        if (err.status === 409) { showErr(err.message); return; }
+        showErr(err.message || '가입 신청을 보내지 못했어. 잠시 뒤 다시 시도해 줘.');
       })
       .then(function () {
         if (submit) { submit.disabled = false; submit.textContent = '가입 신청'; }
@@ -2093,6 +2167,8 @@
       var action = actionEl.getAttribute('data-action');
       if (action === 'open-login') { openLogin(); return; }
       if (action === 'close-login') { closeLogin(); return; }
+      if (action === 'open-legal') { openLegal(actionEl.getAttribute('data-legal')); return; }
+      if (action === 'close-legal') { closeLegal(); return; }
       if (action === 'logout') { doLogout(); return; }
       if (action === 'close-form') { closeFormModal(); return; }
       if (action === 'close-confirm') { closeConfirm(); return; }
@@ -2362,18 +2438,37 @@
 
   });
 
+  /* 회원가입 약관 동의: 전체 동의 ↔ 개별 체크 동기화 */
+  document.addEventListener('change', function (e) {
+    var id = e.target && e.target.id;
+    if (id === 'agreeAll') {
+      var on = !!e.target.checked;
+      ['agreeTerms', 'agreePrivacy'].forEach(function (key) {
+        var el = $('#' + key);
+        if (el) el.checked = on;
+      });
+      return;
+    }
+    if (id === 'agreeTerms' || id === 'agreePrivacy') {
+      var all = $('#agreeAll');
+      var t = $('#agreeTerms');
+      var p = $('#agreePrivacy');
+      if (all && t && p) all.checked = !!(t.checked && p.checked);
+    }
+  });
+
   document.addEventListener('submit', function (e) {
     if (e.target.id === 'loginForm') {
       e.preventDefault();
-      var name = $('#loginName').value.trim();
-      var pin = $('#loginPin').value.trim();
-      if (!name || !/^\d{4}$/.test(pin)) {
+      var loginId = $('#loginUsername').value.trim();
+      var loginPw = $('#loginPassword').value;
+      if (!loginId || !loginPw) {
         var err = $('#loginError');
-        err.textContent = '이름과 PIN 4자리를 모두 입력해 줘.';
+        err.textContent = '아이디와 비밀번호를 모두 입력해 줘.';
         err.hidden = false;
         return;
       }
-      doLogin(name, pin);
+      doLogin(loginId, loginPw);
       return;
     }
 
@@ -2415,6 +2510,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (!$('#legalModal').hidden) { closeLegal(); return; }
     if (!$('#confirmModal').hidden) { closeConfirm(); return; }
     if (!$('#formModal').hidden) { closeFormModal(); return; }
     if (!$('#loginModal').hidden) closeLogin();

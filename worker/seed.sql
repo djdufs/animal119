@@ -51,7 +51,7 @@ INSERT OR IGNORE INTO site_settings (key,value) VALUES ('act3Desc','사료와 �
 INSERT OR IGNORE INTO site_settings (key,value) VALUES ('joinNote','반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.');
 INSERT OR IGNORE INTO site_settings (key,value) VALUES ('instagram','ani_mal119');
 INSERT OR IGNORE INTO site_settings (key,value) VALUES ('email','animal119.crew@gmail.com');
-INSERT OR IGNORE INTO site_settings (key,value) VALUES ('hoursNote','매달 첫째·셋째 일요일 봉사 · 신입 문의 상시');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('hoursNote','1~2달에 1회 유동적 봉사 · 신입 문의 상시');
 INSERT OR IGNORE INTO site_settings (key,value) VALUES ('notice','신청은 봉사 3일 전까지! 정원이 차면 대기 명단으로 넘어가.');
 INSERT OR IGNORE INTO site_settings (key,value) VALUES ('footerPlace','인천 마전동');
 INSERT OR IGNORE INTO site_settings (key,value) VALUES ('footerLead','대표 권영진');

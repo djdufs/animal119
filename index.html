@@ -153,7 +153,7 @@
         <ol class="steps">
           <li><span class="step-num">1</span><div><h4>일정 확인 &amp; 신청</h4><p>승인된 대원은 『대원 공간 → 봉사 일정』에서 날짜와 준비물을 확인하고 참여를 신청해.</p></div></li>
           <li><span class="step-num">2</span><div><h4>카풀 타고 출동</h4><p>마전역·계산역에서 모여 차량 2~3대로 함께 이동해. 차비는 회비에서 정산.</p></div></li>
-          <li><span class="step-num">3</span><div><h4>도장 쾅 &amp; 1365 인증</h4><p>봉사 후 『대원 공간 → 내 수첩』에 출동 도장이 찍히고, 1365 자원봉사 실적도 인증돼.</p></div></li>
+          <li><span class="step-num">3</span><div><h4>도장 쾅</h4><p>봉사 후 『대원 공간 → 내 수첩』에 출동 도장이 찍혀. 모을수록 등급이 올라가.</p></div></li>
         </ol>
       </div>
 
@@ -164,7 +164,7 @@
           <ul class="contact-list">
             <li><span class="ci">📷</span><a id="aboutInstagram" href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">인스타그램 @ani_mal119</a></li>
             <li><span class="ci">✉️</span><span id="aboutEmail">animal119.crew@gmail.com</span></li>
-            <li><span class="ci">🕒</span><span id="aboutHours">매달 첫째·셋째 일요일 봉사 · 신입 문의 상시</span></li>
+            <li><span class="ci">🕒</span><span id="aboutHours">1~2달에 1회 유동적 봉사 · 신입 문의 상시</span></li>
           </ul>
           <a class="btn btn-red btn-block" id="aboutInstagramCta" href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">인스타그램으로 문의하기</a>
         </div>
@@ -267,50 +267,86 @@
     <div id="authLoginPane">
       <form class="login-form" id="loginForm" novalidate>
         <label class="field">
-          <span>이름</span>
-          <input type="text" id="loginName" name="name" autocomplete="username" placeholder="이름을 입력해 줘" required>
+          <span>아이디</span>
+          <input type="text" id="loginUsername" name="username" autocomplete="username" placeholder="아이디를 입력해 줘" required>
         </label>
         <label class="field">
-          <span>PIN 4자리</span>
-          <input type="password" id="loginPin" name="pin" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••" required>
+          <span>비밀번호</span>
+          <input type="password" id="loginPassword" name="password" autocomplete="current-password" placeholder="비밀번호를 입력해 줘" required>
         </label>
         <p class="form-error" id="loginError" role="alert" hidden></p>
         <button class="btn btn-red btn-block" type="submit">여권 열기</button>
       </form>
-      <p class="modal-foot">대원 계정은 대표가 만들어 줘. 아직 대원이 아니면 <strong>회원가입</strong>으로 신청하면 대표 승인 후 들어올 수 있어.</p>
+      <p class="modal-foot">계정이 없는 경우 회원가입을 진행해주세요.<br>회원가입 후 승인이 되면 이용할 수 있습니다.</p>
     </div>
 
     <div id="authSignupPane" hidden>
       <form class="login-form" id="signupForm" novalidate>
         <label class="field">
+          <span>아이디</span>
+          <input type="text" id="signupUsername" name="username" autocomplete="username" placeholder="예: happy_dog" maxlength="20" required>
+          <small class="field-help">영문 소문자·숫자·밑줄(_) 4~20자</small>
+        </label>
+        <label class="field">
+          <span>비밀번호</span>
+          <input type="password" id="signupPassword" name="password" autocomplete="new-password" placeholder="영문+숫자 8자 이상" required>
+          <small class="field-help">영문과 숫자를 모두 넣어 8자 이상</small>
+        </label>
+        <label class="field">
+          <span>비밀번호 확인</span>
+          <input type="password" id="signupPassword2" name="password2" autocomplete="new-password" placeholder="한 번 더 입력해 줘" required>
+        </label>
+        <label class="field">
           <span>이름</span>
           <input type="text" id="signupName" name="name" autocomplete="nickname" placeholder="예: 홍길동" maxlength="20" required>
-        </label>
-        <label class="field">
-          <span>PIN 4자리</span>
-          <input type="password" id="signupPin" name="pin" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••" required>
-        </label>
-        <label class="field">
-          <span>크루 캐릭터 (나중에 바꿀 수 있어)</span>
-          <select id="signupCrew" name="crew">
-            <option value="chick">병아리 · 삐약</option>
-            <option value="bichon">비숑 · 몽글</option>
-            <option value="firefighter">소방견 · 불끈</option>
-            <option value="hamster">햄스터 · 호드득</option>
-            <option value="calico">삼색고양이 · 나비</option>
-          </select>
         </label>
         <label class="field">
           <span>한 줄 소개 (선택)</span>
           <input type="text" id="signupMemo" name="memo" placeholder="예: 견사 청소 자신 있어요!" maxlength="80">
         </label>
+        <div class="agree-box">
+          <label class="agree-all">
+            <input type="checkbox" id="agreeAll">
+            <span>전체 동의하기</span>
+          </label>
+          <div class="agree-list">
+            <div class="agree-row">
+              <label class="agree-check">
+                <input type="checkbox" id="agreeTerms">
+                <span>[필수] 이용약관 동의</span>
+              </label>
+              <button class="link-btn" type="button" data-action="open-legal" data-legal="terms">보기</button>
+            </div>
+            <div class="agree-row">
+              <label class="agree-check">
+                <input type="checkbox" id="agreePrivacy">
+                <span>[필수] 개인정보 수집 및 이용 동의</span>
+              </label>
+              <button class="link-btn" type="button" data-action="open-legal" data-legal="privacy">보기</button>
+            </div>
+          </div>
+        </div>
         <p class="form-error" id="signupError" role="alert" hidden></p>
         <button class="btn btn-red btn-block" type="submit">가입 신청</button>
       </form>
-      <p class="modal-foot">가입 신청 후 <strong>대표 승인</strong>을 받으면 로그인할 수 있어.</p>
+      <p class="modal-foot">가입 신청 후 <strong>대표 승인</strong>을 받으면 로그인할 수 있어. 크루 캐릭터는 로그인한 뒤 <strong>대원 여권</strong>에서 고르면 돼.</p>
     </div>
 
     <div class="auth-notice" id="authNotice" hidden></div>
+  </div>
+</div>
+
+<!-- ============ 약관 / 개인정보 동의 전문 MODAL ============ -->
+<div class="modal legal-modal" id="legalModal" hidden>
+  <div class="modal-backdrop" data-action="close-legal"></div>
+  <div class="modal-card legal-card" role="dialog" aria-modal="true" aria-labelledby="legalTitle">
+    <button class="modal-close" type="button" data-action="close-legal" aria-label="닫기">✕</button>
+    <div class="modal-head">
+      <h2 id="legalTitle">이용약관</h2>
+      <p id="legalSub">animal 119</p>
+    </div>
+    <div class="legal-body" id="legalBody"></div>
+    <button class="btn btn-red btn-block" type="button" data-action="close-legal" id="legalOk">확인했어</button>
   </div>
 </div>
 
