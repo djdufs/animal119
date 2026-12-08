@@ -1,7 +1,7 @@
 /* ==========================================================================
    animal 119 · 마을 앱
-   - 데이터는 localStorage에 저장하고, Supabase로 옮길 수 있게 store 한 곳에 모았습니다.
-   - store.load()/store.save()만 교체하면 서버 연동으로 바꿀 수 있습니다.
+   - 화면은 Cloudflare Worker(animal119-api) + D1 + R2에서 받아 그립니다.
+   - API 주소는 아래 API_BASE 한 곳에서만 바꾸면 됩니다.
    ========================================================================== */
 (function () {
   'use strict';
@@ -113,27 +113,108 @@
     };
   }
 
-  /* ----------------------------- 저장소 ----------------------------- */
-  var STORAGE_KEY = 'animal119:v1';
-  var store = {
-    load: function () {
-      try {
-        var raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return seedState();
-        var parsed = JSON.parse(raw);
-        if (!parsed || !parsed.members) return seedState();
-        return parsed;
-      } catch (err) {
-        return seedState();
-      }
-    },
-    save: function (state) {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) { /* 저장 실패는 무시 */ }
-    }
-    // Supabase로 옮길 때: load() → select, save() → upsert 로 바꾸면 됩니다. README.md 참고.
-  };
+  /* ----------------------------- API & 상태 ----------------------------- */
+  // Cloudflare Worker(animal119-api) + D1 + R2. 자세한 내용은 README.md 참고.
+  var API_BASE = 'https://animal119-api.djdufs.workers.dev';
+  var TOKEN_KEY = 'animal119:token';
 
-  var state = store.load();
+  var state = {
+    me: null,
+    members: [],
+    schedules: [],
+    ledger: [],
+    archive: [],
+    summary: { balance: 0, memberCount: 0, totalHours: 0, next: null },
+    online: false,
+    loaded: false
+  };
+  var token = null;
+  try { token = localStorage.getItem(TOKEN_KEY); } catch (err) { token = null; }
+
+  function api(path, options) {
+    options = options || {};
+    var headers = {};
+    if (!options.form) headers['Content-Type'] = 'application/json';
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    var init = { method: options.method || 'GET', headers: headers };
+    if (options.body) init.body = options.form ? options.body : JSON.stringify(options.body);
+    return fetch(API_BASE + path, init).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) {
+          var err = new Error((data && data.error) || '요청을 처리하지 못했어요.');
+          err.status = res.status;
+          throw err;
+        }
+        return data;
+      });
+    });
+  }
+
+  function applyPublic(data) {
+    state.schedules = data.schedules || [];
+    state.archive = data.archives || [];
+    state.summary = data.summary || state.summary;
+    state.online = true;
+  }
+
+  function applySession(data) {
+    state.me = data.member || null;
+    state.members = data.members || [];
+    state.schedules = data.schedules || [];
+    state.ledger = data.ledger || [];
+    state.archive = data.archives || [];
+    state.summary = data.summary || state.summary;
+    state.online = true;
+  }
+
+  function clearSession() {
+    token = null;
+    state.me = null;
+    state.members = [];
+    state.ledger = [];
+    try { localStorage.removeItem(TOKEN_KEY); } catch (err) { /* 무시 */ }
+  }
+
+  // 서버에 닿지 않을 때: 화면이 비지 않도록 예시 데이터로 보여 줍니다.
+  function useFallback() {
+    var seed = seedState();
+    state.schedules = seed.schedules;
+    state.archive = seed.archive;
+    state.members = seed.members;
+    state.ledger = seed.ledger;
+    state.summary = {
+      balance: seed.ledger.reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0),
+      memberCount: seed.members.length,
+      totalHours: seed.members.reduce(function (sum, m) { return sum + m.hours; }, 0),
+      next: null
+    };
+    state.online = false;
+  }
+
+  function refresh() {
+    if (token) {
+      return api('/api/session').then(applySession).catch(function (err) {
+        if (err.status === 401) {
+          clearSession();
+          return api('/api/public').then(applyPublic);
+        }
+        throw err;
+      });
+    }
+    return api('/api/public').then(applyPublic);
+  }
+
+  function findSchedule(id) {
+    for (var i = 0; i < state.schedules.length; i++) if (state.schedules[i].id === id) return state.schedules[i];
+    return null;
+  }
+
+  function renderAll() {
+    renderHome();
+    renderSchedules();
+    renderArchive();
+    renderDashboard();
+  }
 
   /* ----------------------------- 유틸 ----------------------------- */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -167,7 +248,7 @@
     for (var i = 0; i < state.members.length; i++) if (state.members[i].id === id) return state.members[i];
     return null;
   }
-  function currentUser() { return state.session ? memberById(state.session) : null; }
+  function currentUser() { return state.me; }
   function gradeOf(joins) {
     var g = GRADES[0];
     for (var i = 0; i < GRADES.length; i++) if (joins >= GRADES[i].need) g = GRADES[i];
@@ -178,14 +259,14 @@
     return null;
   }
   function signupCount(sched) {
-    var extra = (state.signups[sched.id] || []).length;
-    return sched.base + extra;
+    return typeof sched.signupCount === 'number' ? sched.signupCount : sched.base;
   }
-  function isSignedUp(schedId, memberId) {
-    return (state.signups[schedId] || []).indexOf(memberId) !== -1;
+  function isSignedUp(schedId) {
+    var s = findSchedule(schedId);
+    return !!(s && s.signedUp);
   }
   function balance() {
-    return state.ledger.reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0);
+    return Number(state.summary.balance || 0);
   }
   function nextSchedule() {
     var today = new Date(); today.setHours(0, 0, 0, 0);
@@ -206,7 +287,6 @@
       setTimeout(function () { el.hidden = true; }, 220);
     }, 2200);
   }
-  function save() { store.save(state); }
 
   /* ----------------------------- 라우팅 ----------------------------- */
   var VIEW_NAMES = ['home', 'intro', 'volunteer', 'archive', 'quiz', 'dashboard'];
@@ -330,7 +410,7 @@
     var count = signupCount(sched);
     var pct = Math.min(100, Math.round(count / sched.capacity * 100));
     var full = count >= sched.capacity;
-    var signed = me ? isSignedUp(sched.id, me.id) : false;
+    var signed = me ? isSignedUp(sched.id) : false;
     var action;
     if (me) {
       action = signed
@@ -387,10 +467,13 @@
     list.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     $('#archiveGrid').innerHTML = list.map(function (a) {
       var c = crewOf(a.crew);
+      var photo = a.photoKey
+        ? '<img class="photo" src="' + API_BASE + '/api/media/' + encodeURIComponent(a.photoKey) + '" alt="' + esc(a.title) + ' 활동 사진" loading="lazy">'
+        : '<img src="' + c.img + '" alt="" loading="lazy">';
       return '<article class="card archive-card">' +
-        '<div class="archive-thumb" style="background:' + c.tint + '">' +
+        '<div class="archive-thumb' + (a.photoKey ? ' has-photo' : '') + '" style="background:' + c.tint + '">' +
           '<span class="thumb-tag tag tag-soft">' + esc(a.category) + '</span>' +
-          '<img src="' + c.img + '" alt="" loading="lazy">' +
+          photo +
         '</div>' +
         '<div class="archive-body">' +
           '<h3>' + esc(a.title) + '</h3>' +
@@ -905,7 +988,7 @@
     var signupCard = '<div class="card">' +
       '<div class="card-head"><h2>다음 출동 &amp; 신청</h2><span class="tag tag-soft">' + upcoming.length + '건</span></div>' +
       '<ul class="ledger-list">' + upcoming.map(function (s) {
-        var signed = isSignedUp(s.id, me.id);
+        var signed = isSignedUp(s.id);
         return '<li><span class="l-date">' + dateLabel(s.date) + '</span>' +
           '<span class="l-title">' + esc(s.title) + ' <span class="l-kind">' + dday(s.date) + '</span></span>' +
           '<button class="btn btn-sm ' + (signed ? 'btn-cream' : 'btn-red') + '" type="button" data-signup="' + s.id + '">' + (signed ? '취소' : '신청') + '</button></li>';
@@ -956,6 +1039,23 @@
             '<button class="btn btn-red btn-block" type="submit">정산 추가</button>' +
           '</form>' +
         '</div>' +
+        '<div class="admin-section">' +
+          '<h3>④ 추억앨범 추가</h3>' +
+          '<form class="admin-form" id="archiveForm">' +
+            '<div class="row">' +
+              '<label class="field"><span>날짜</span><input type="date" name="date" required></label>' +
+              '<label class="field"><span>카테고리</span><select name="category"><option>보호소 봉사</option><option>산책</option><option>캠페인</option><option>후원</option></select></label>' +
+            '</div>' +
+            '<label class="field"><span>제목</span><input type="text" name="title" placeholder="예: 1월 견사 대청소" required></label>' +
+            '<div class="row">' +
+              '<label class="field"><span>대표 크루</span><select name="crew"><option value="firefighter">소방견</option><option value="bichon">비숑</option><option value="chick">병아리</option><option value="hamster">햄스터</option><option value="calico">삼색고양이</option></select></label>' +
+              '<label class="field"><span>참여 인원</span><input type="number" name="people" min="0" max="200" value="10" required></label>' +
+            '</div>' +
+            '<label class="field"><span>한 줄 요약</span><input type="text" name="summary" placeholder="예: 견사 14칸 물청소와 목욕까지" required></label>' +
+            '<label class="field"><span>활동 사진 (선택 · 8MB 이하)</span><input type="file" name="photo" accept="image/*"></label>' +
+            '<button class="btn btn-red btn-block" type="submit">앨범에 추가</button>' +
+          '</form>' +
+        '</div>' +
       '</div>';
     }
 
@@ -968,49 +1068,57 @@
   }
 
   /* ----------------------------- 액션 ----------------------------- */
+  function uploadPhoto(file) {
+    var fd = new FormData();
+    fd.append('file', file);
+    return api('/api/upload', { method: 'POST', body: fd, form: true }).then(function (data) {
+      return data.key;
+    });
+  }
+
   function toggleSignup(schedId) {
     var me = currentUser();
     if (!me) { openLogin(); return; }
-    var sched = null;
-    state.schedules.forEach(function (s) { if (s.id === schedId) sched = s; });
+    var sched = findSchedule(schedId);
     if (!sched) return;
-    var list = state.signups[schedId] || (state.signups[schedId] = []);
-    var idx = list.indexOf(me.id);
-    if (idx >= 0) {
-      list.splice(idx, 1);
-      toast('참여 신청을 취소했어.');
-    } else {
-      if (signupCount(sched) >= sched.capacity) { toast('정원이 마감됐어.'); return; }
-      list.push(me.id);
-      toast(dateLabel(sched.date) + ' 봉사 신청 완료!');
-    }
-    save();
-    renderSchedules();
-    renderHome();
-    renderDashboard();
+    if (!sched.signedUp && signupCount(sched) >= sched.capacity) { toast('정원이 마감됐어.'); return; }
+    api('/api/schedule/apply', { method: 'POST', body: { scheduleId: schedId } })
+      .then(function (data) {
+        sched.signedUp = data.signedUp;
+        sched.signupCount = data.signupCount;
+        toast(data.signedUp ? dateLabel(sched.date) + ' 봉사 신청 완료!' : '참여 신청을 취소했어.');
+        renderAll();
+      })
+      .catch(function (err) { toast(err.message); });
   }
 
   function pickCrew(crewId) {
     var me = currentUser();
     if (!me) return;
-    me.crew = crewId;
-    save();
-    renderDashboard();
-    renderHome();
-    toast(CREW[crewId].name + ' 크루로 바꿨어!');
+    api('/api/member/character', { method: 'POST', body: { crew: crewId } })
+      .then(function () {
+        me.crew = crewId;
+        var m = memberById(me.id);
+        if (m) m.crew = crewId;
+        renderDashboard();
+        renderHome();
+        toast(CREW[crewId].name + ' 크루로 바꿨어!');
+      })
+      .catch(function (err) { toast(err.message); });
   }
 
   function attend(memberId) {
     var me = currentUser();
     if (!me || !me.admin) { toast('대표만 찍을 수 있어.'); return; }
-    var target = memberById(memberId);
-    if (!target) return;
-    target.joins += 1;
-    target.hours += 4;
-    save();
-    renderDashboard();
-    renderHome();
-    toast(target.name + ' 대원 출석 도장! (' + target.joins + '회 · ' + target.hours + '시간)');
+    api('/api/admin/attendance', { method: 'POST', body: { memberId: memberId } })
+      .then(function (data) {
+        var target = memberById(memberId);
+        if (target && data.member) { target.joins = data.member.joins; target.hours = data.member.hours; }
+        if (state.me && data.member && state.me.id === data.member.id) state.me = data.member;
+        renderAll();
+        toast(data.member.name + ' 대원 출석 도장! (' + data.member.joins + '회 · ' + data.member.hours + '시간)');
+      })
+      .catch(function (err) { toast(err.message); });
   }
 
   function openLogin() {
@@ -1022,22 +1130,42 @@
   function closeLogin() {
     $('#loginModal').hidden = true;
   }
+  function showLoginError(msg) {
+    var err = $('#loginError');
+    err.textContent = msg || '이름이나 PIN이 맞지 않아. 다시 확인해 줘.';
+    err.hidden = false;
+  }
+
   function doLogin(name, pin) {
-    var found = null;
-    state.members.forEach(function (m) { if (m.name === name && m.pin === String(pin)) found = m; });
-    if (!found) {
-      var err = $('#loginError');
-      err.textContent = '이름이나 PIN이 맞지 않아. 다시 확인해 줘.';
-      err.hidden = false;
-      return;
-    }
-    state.session = found.id;
-    save();
-    closeLogin();
-    $('#loginForm').reset();
-    toast(found.name + ' ' + found.role + ' 로그인!');
-    renderHome();
-    showView('dashboard');
+    var submit = $('#loginForm button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = '여는 중…'; }
+    api('/api/login', { method: 'POST', body: { name: name, pin: pin } })
+      .then(function (data) {
+        token = data.token;
+        try { localStorage.setItem(TOKEN_KEY, token); } catch (err) { /* 무시 */ }
+        applySession(data);
+        closeLogin();
+        $('#loginForm').reset();
+        $('#loginError').hidden = true;
+        toast(data.member.name + ' ' + data.member.role + ' 로그인!');
+        renderAll();
+        showView('dashboard');
+      })
+      .catch(function (err) {
+        showLoginError(err.status === 401 ? '이름이나 PIN이 맞지 않아. 다시 확인해 줘.' : '서버에 연결하지 못했어. 잠시 뒤 다시 시도해 줘.');
+      })
+      .then(function () {
+        if (submit) { submit.disabled = false; submit.textContent = '여권 열기'; }
+      });
+  }
+
+  function doLogout() {
+    api('/api/logout', { method: 'POST' }).catch(function () { /* 무시 */ }).then(function () {
+      clearSession();
+      refresh().then(renderAll).catch(function () { useFallback(); renderAll(); });
+      toast('로그아웃했어. 또 만나!');
+      showView('home');
+    });
   }
 
   /* ----------------------------- 이벤트 ----------------------------- */
@@ -1056,9 +1184,7 @@
       var action = actionEl.getAttribute('data-action');
       if (action === 'open-login') { openLogin(); return; }
       if (action === 'close-login') { closeLogin(); return; }
-      if (action === 'logout') {
-        state.session = null; save(); renderHome(); renderDashboard(); toast('로그아웃했어. 또 만나!'); return;
-      }
+      if (action === 'logout') { doLogout(); return; }
       if (action === 'quiz-again') { quiz.start(); return; }
       if (action === 'download-quiz') {
         if (!quiz.resultCrew) return;
@@ -1136,19 +1262,47 @@
       var time = f.time.value.trim();
       var cap = Number(f.capacity.value);
       if (!date || !title || !place || !time || !cap) { toast('모든 항목을 채워 줘.'); return; }
-      state.schedules.push({
-        id: 's' + Date.now(),
-        date: date, time: time, title: title, place: place,
-        capacity: cap, base: 0,
-        deadline: date,
-        items: ['편한 복장', '개인 물병'],
-        carpool: '추후 공지',
-        note: '대표가 새로 등록한 일정이야. 준비물과 카풀은 봉사 공지에서 다시 알려 줄게.'
+      api('/api/admin/schedule', {
+        method: 'POST',
+        body: { date: date, time: time, title: title, place: place, capacity: cap }
+      }).then(function () {
+        f.reset();
+        toast('새 일정을 등록했어!');
+        return refresh();
+      }).then(renderAll).catch(function (err) { toast(err.message); });
+      return;
+    }
+
+    if (e.target.id === 'archiveForm') {
+      e.preventDefault();
+      var af = e.target;
+      var adate = af.date.value;
+      var atitle = af.title.value.trim();
+      var asummary = af.summary.value.trim();
+      if (!adate || !atitle || !asummary) { toast('날짜·제목·요약을 채워 줘.'); return; }
+      var fileInput = af.querySelector('input[name="photo"]');
+      var file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+      var submitBtn = af.querySelector('button[type="submit"]');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = file ? '사진 올리는 중…' : '추가하는 중…'; }
+      var photoKey = null;
+      var step = file ? uploadPhoto(file).then(function (key) { photoKey = key; }) : Promise.resolve();
+      step.then(function () {
+        return api('/api/admin/archive', {
+          method: 'POST',
+          body: {
+            date: adate, title: atitle, category: af.category.value, crew: af.crew.value,
+            people: Number(af.people.value || 0), summary: asummary, photoKey: photoKey
+          }
+        });
+      }).then(function () {
+        af.reset();
+        toast('추억앨범에 추가했어!');
+        return refresh();
+      }).then(renderAll).catch(function (err) {
+        toast(err.message);
+      }).then(function () {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '앨범에 추가'; }
       });
-      save();
-      renderDashboard(); renderSchedules(); renderHome();
-      f.reset();
-      toast('새 일정을 등록했어!');
       return;
     }
 
@@ -1160,11 +1314,14 @@
       var lkind = lf.kind.value;
       var amount = Number(lf.amount.value || 0);
       if (!ldate || !ltitle) { toast('날짜와 내역을 채워 줘.'); return; }
-      state.ledger.push({ id: 'l' + Date.now(), date: ldate, title: ltitle, amount: amount, kind: lkind });
-      save();
-      renderDashboard(); renderHome();
-      lf.reset();
-      toast('정산 내역을 추가했어.');
+      api('/api/admin/ledger', {
+        method: 'POST',
+        body: { date: ldate, title: ltitle, amount: amount, kind: lkind }
+      }).then(function () {
+        lf.reset();
+        toast('정산 내역을 추가했어.');
+        return refresh();
+      }).then(renderAll).catch(function (err) { toast(err.message); });
       return;
     }
   });
@@ -1174,20 +1331,32 @@
   });
 
   /* ----------------------------- 시작 ----------------------------- */
+  function firstLoadNotice() {
+    var el = $('#homeBoard');
+    if (el) el.innerHTML = '<li><span class="b-icon" aria-hidden="true">⏳</span><span>마을 소식을 불러오는 중이야…</span></li>';
+  }
+
   function init() {
     renderHeroCrew();
     renderIntroCrew();
-    renderHome();
-    renderSchedules();
-    renderArchive();
-    renderDashboard();
+    renderTopbar();
+    firstLoadNotice();
 
-    var hash = (location.hash || '').replace('#', '');
-    if (hash === 'dashboard' && !currentUser()) {
-      showView('home', { scroll: false });
-      return;
-    }
-    showView(VIEW_NAMES.indexOf(hash) !== -1 ? hash : 'home', { scroll: false });
+    refresh()
+      .catch(function () { useFallback(); })
+      .then(function () {
+        state.loaded = true;
+        renderAll();
+        if (!state.online) {
+          toast('서버에 연결하지 못해 예시 데이터를 보여 주고 있어.');
+        }
+        var hash = (location.hash || '').replace('#', '');
+        if (hash === 'dashboard' && !currentUser()) {
+          showView('home', { scroll: false });
+          return;
+        }
+        showView(VIEW_NAMES.indexOf(hash) !== -1 ? hash : 'home', { scroll: false });
+      });
   }
 
   if (document.readyState === 'loading') {

@@ -1,10 +1,15 @@
-# animal 119 · 마을 사이트
+# animal 119 · 마을 사이트 + API
 
 청년 자원봉사·반려문화 모임 **animal 119**의 통합 웹사이트입니다.
-빌드 없이 GitHub Pages(`main` 브랜치 / 루트)에서 바로 서빙되는 순수 HTML·CSS·JS 구조예요.
+프론트는 빌드 없는 순수 HTML·CSS·JS(GitHub Pages), 데이터는 Cloudflare Worker + D1 + R2에서 옵니다.
 
-- 사이트: https://djdufs.github.io/animal119/
-- 예전 '반려동물 동네지도' 코드: `legacy-map` 브랜치에 그대로 보존
+| 구성 | 주소 / 위치 |
+| --- | --- |
+| 사이트(프론트) | `main` 브랜치 루트 · GitHub Pages |
+| API(Worker) | https://animal119-api.djdufs.workers.dev |
+| DB(D1) | `animal119-db` (id `a99c6998-f97d-49a8-a191-c904e95d690f`) |
+| 이미지(R2) | `animal119-media` |
+| 예전 '반려동물 동네지도' | `legacy-map` 브랜치 |
 
 ## 화면 구성
 
@@ -13,10 +18,10 @@
 | 마을 게시판 (홈) | 다음 출동 D-day, 새 앨범, 회비 잔액, 내 기록 요약 | 누구나 |
 | 모임소개 | 소개·활동 방식 3단계·인스타그램 `@ani_mal119`·신입 문의 | 누구나 |
 | 봉사안내 | 다가오는 보호소 봉사 카드(모집 현황·준비물·카풀) + 참여 신청/취소 | 신청은 로그인 후 |
-| 추억앨범 | 지난 활동 카드 + 카테고리 필터 | 누구나 |
+| 추억앨범 | 지난 활동 카드 + 카테고리 필터 (R2에 올린 활동 사진 표시) | 누구나 |
 | 펫티켓 퀴즈 | 모동숲 주민 대화창 스타일 5문제 → 크루 성향 결과 카드(PNG 저장) | 누구나 |
 | 대원 수첩 | 여권(크루 선택·PNG 저장), 119 마일리지 도장판, 투명 회비 통장, 다음 출동 신청 | 로그인 후 |
-| 대표 패널 | 대원별 출석 도장(+1회·+4시간), 새 봉사 일정 등록, 회비·물품 정산 추가 | 대표만 |
+| 대표 패널 | 출석 도장(+1회·+4시간), 일정 등록, 회비·물품 정산, 추억앨범+사진 추가 | 대표만 |
 
 ### 체험 계정
 
@@ -28,88 +33,77 @@
 ## 파일 구조
 
 ```
-index.html      화면 마크업 (히어로·너굴폰 메뉴·각 탭·로그인 모달)
+index.html      화면 마크업
 styles.css      디자인 토큰과 전체 스타일 (모바일 우선, 560px/860px 브레이크포인트)
-app.js          데이터 시드, 상태 저장, 렌더링, 퀴즈, Canvas 카드 생성
-assets/
-  mascot-logo.png   메인 마스코트(소방관 헬멧 강아지, 배경 투명)
-  crew-chick.png    파랑 병아리
-  crew-bichon.png   노랑 비숑
-  crew-firefighter.png  핑크 소방견
-  crew-hamster.png  민트 햄스터
-  crew-calico.png   연보라 삼색고양이
-  favicon.png
+app.js          API 호출, 상태, 렌더링, 퀴즈, Canvas 카드 생성
+assets/         마스코트·크루 5종·파비콘
+worker/
+  src/index.js  Cloudflare Worker (API 전체)
+  schema.sql    D1 테이블 정의
+  seed.sql      초기 시드 (대원·일정·회비·앨범)
+  wrangler.toml Worker 배포 설정
 ```
 
-## 데이터 저장
+## API
 
-지금은 브라우저 `localStorage`(`animal119:v1`)에 저장합니다.
-대원 명단·일정·신청·회비 내역·앨범이 모두 이 한 덩어리(state)에 들어 있어요.
+모든 응답은 JSON. 인증이 필요한 요청은 `Authorization: Bearer <token>`.
 
-서버로 옮길 때는 `app.js`의 `store` 객체 두 함수만 바꾸면 됩니다.
+| 메서드 | 경로 | 권한 | 설명 |
+| --- | --- | --- | --- |
+| GET | `/api/public` | 누구나 | 일정·앨범·요약(잔액·대원 수·다음 일정) |
+| POST | `/api/login` | 누구나 | 이름+PIN → 토큰 + 대시보드 데이터 전체 |
+| GET | `/api/session` | 대원 | 토큰으로 내 정보·전체 데이터 다시 받기 |
+| POST | `/api/logout` | 대원 | 토큰 폐기 |
+| POST | `/api/member/character` | 대원 | 크루 변경 `{crew}` |
+| POST | `/api/schedule/apply` | 대원 | 봉사 신청/취소 토글 `{scheduleId}` |
+| POST | `/api/admin/attendance` | 대표 | 출석 도장 `{memberId}` → 참여 +1, 시간 +4 |
+| POST | `/api/admin/schedule` | 대표 | 일정 추가 `{date,time,title,place,capacity}` |
+| POST | `/api/admin/ledger` | 대표 | 정산 추가 `{date,title,amount,kind}` |
+| POST | `/api/admin/archive` | 대표 | 앨범 추가 `{date,title,category,crew,people,summary,photoKey}` |
+| POST | `/api/upload` | 대표 | R2 업로드(multipart `file`, 8MB 이하 이미지) → `{key,url}` |
+| GET | `/api/media/<key>` | 누구나 | R2 이미지 스트리밍 |
+| GET | `/api/health` | 누구나 | 상태 확인 |
 
-```js
-var store = {
-  load: function () { /* Supabase select → state 형태로 반환 */ },
-  save: function (state) { /* Supabase upsert */ }
-};
-```
-
-### Supabase로 옮길 때 (권장 스키마)
-
-```sql
-create table members (
-  id text primary key, name text not null, pin text not null,
-  role text not null default '일반 대원', admin boolean default false,
-  crew text default 'chick', joins int default 0, hours int default 0,
-  joined date not null
-);
-
-create table schedules (
-  id text primary key, date date not null, time text, title text not null,
-  place text, capacity int default 12, base int default 0,
-  deadline date, items text[], carpool text, note text
-);
-
-create table signups (
-  schedule_id text references schedules(id) on delete cascade,
-  member_id text references members(id) on delete cascade,
-  created_at timestamptz default now(),
-  primary key (schedule_id, member_id)
-);
-
-create table ledger (
-  id text primary key, date date not null, title text not null,
-  amount int default 0, kind text default '회비'
-);
-
-create table archive (
-  id text primary key, date date not null, title text not null,
-  category text, crew text, people int, summary text
-);
-```
-
-- 사진 앨범을 많이 올릴 계획이면 Supabase Storage(무료 1GB)보다 Cloudflare R2(무료 10GB)나
-  Google Drive를 붙이는 편이 여유롭습니다.
-- 무료 Supabase는 7일 미사용 시 일시정지되므로, 트래픽이 적은 모임 사이트라면
-  Cloudflare D1(5GB) + Pages 조합도 가볍게 쓸 수 있어요.
-- 로그인은 지금 PIN 비교를 클라이언트에서 합니다. 서버로 옮기면 Supabase Auth(매직링크)나
-  간단한 RPC(`login(pin)`)로 바꾸고, `pin` 컬럼은 해시로 저장하세요.
+- PIN은 `sha256('animal119:' + PIN)` 해시로 `members.pin_hash`에 저장하고, 로그인은 서버에서만 검증합니다.
+- 세션 토큰은 `sessions` 테이블에 있고 90일 뒤 정리 대상입니다.
+- CORS는 `*` 허용(정적 사이트가 다른 도메인에서 호출).
 
 ## 배포
 
+### 프론트 (GitHub Pages)
+
 ```bash
-git add -A
-git commit -m "..."
-git push origin main
+git add -A && git commit -m "..." && git push origin main
+```
+Settings → Pages → Deploy from a branch → **main / (root)**. 빌드 단계 없음.
+
+### API (Cloudflare Worker)
+
+```bash
+cd worker
+export CLOUDFLARE_API_TOKEN=...      # 절대 커밋하지 마세요
+export CLOUDFLARE_ACCOUNT_ID=...
+npx wrangler deploy
 ```
 
-GitHub Pages 설정: **Settings → Pages → Source: Deploy from a branch → main / (root)**.
-빌드 단계가 없어서 푸시 후 1분 안에 반영됩니다. `.github/workflows`는 쓰지 않습니다.
+DB를 처음부터 다시 넣을 때:
+
+```bash
+npx wrangler d1 execute animal119-db --remote --file=./schema.sql
+npx wrangler d1 execute animal119-db --remote --file=./seed.sql
+```
+
+API 주소가 바뀌면 `app.js` 맨 위 `API_BASE` 한 줄만 고치면 됩니다.
+
+## 동작 방식
+
+1. 페이지가 열리면 `GET /api/public`으로 비로그인 화면을 먼저 그립니다.
+2. 로그인하면 토큰을 `localStorage`(`animal119:token`)에 두고 새로고침해도 `GET /api/session`으로 이어집니다.
+3. 신청·크루 변경·출석·일정·정산·앨범은 모두 API를 거쳐 D1에 저장되고, 사진은 R2에 올라갑니다.
+4. 서버에 닿지 않으면 화면이 비지 않도록 예시 데이터로 보여 주고 안내 토스트를 띄웁니다.
 
 ## 참고
 
-- 마스코트와 5종 크루 이미지는 모임에서 받은 원본(`attachments/2026-12-08/`)을
-  잘라 배경을 투명하게 처리해 `assets/`에 넣었습니다.
+- 마스코트와 5종 크루 이미지는 모임에서 받은 원본을 잘라 배경을 투명하게 처리해 `assets/`에 넣었습니다.
 - 퀴즈 결과 카드·여권 카드는 HTML5 Canvas로 그 자리에서 PNG를 만들어 내려받습니다.
 - 색·모서리·그림자 값은 `styles.css` 맨 위 `:root` 토큰만 바꾸면 전체 톤이 바뀝니다.

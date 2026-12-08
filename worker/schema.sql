@@ -1,0 +1,69 @@
+-- animal 119 · D1 스키마 (animal119-db)
+-- PIN은 'animal119:' + PIN 의 SHA-256 해시로 저장합니다.
+
+CREATE TABLE IF NOT EXISTS members (
+  id        TEXT PRIMARY KEY,
+  name      TEXT NOT NULL UNIQUE,
+  pin_hash  TEXT NOT NULL,
+  role      TEXT NOT NULL DEFAULT '일반 대원',
+  is_admin  INTEGER NOT NULL DEFAULT 0,
+  crew      TEXT NOT NULL DEFAULT 'chick',
+  joins     INTEGER NOT NULL DEFAULT 0,
+  hours     INTEGER NOT NULL DEFAULT 0,
+  joined    TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS schedules (
+  id        TEXT PRIMARY KEY,
+  date      TEXT NOT NULL,
+  time      TEXT,
+  title     TEXT NOT NULL,
+  place     TEXT,
+  capacity  INTEGER NOT NULL DEFAULT 12,
+  base      INTEGER NOT NULL DEFAULT 0,
+  deadline  TEXT,
+  items     TEXT,
+  carpool   TEXT,
+  note      TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS signups (
+  schedule_id TEXT NOT NULL,
+  member_id   TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (schedule_id, member_id)
+);
+
+CREATE TABLE IF NOT EXISTS ledger (
+  id        TEXT PRIMARY KEY,
+  date      TEXT NOT NULL,
+  title     TEXT NOT NULL,
+  amount    INTEGER NOT NULL DEFAULT 0,
+  kind      TEXT NOT NULL DEFAULT '회비',
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS archives (
+  id        TEXT PRIMARY KEY,
+  date      TEXT NOT NULL,
+  title     TEXT NOT NULL,
+  category  TEXT,
+  crew      TEXT,
+  people    INTEGER DEFAULT 0,
+  summary   TEXT,
+  photo_key TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token     TEXT PRIMARY KEY,
+  member_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_signups_schedule ON signups (schedule_id);
+CREATE INDEX IF NOT EXISTS idx_schedules_date ON schedules (date);
+CREATE INDEX IF NOT EXISTS idx_archives_date ON archives (date);
+CREATE INDEX IF NOT EXISTS idx_sessions_member ON sessions (member_id);

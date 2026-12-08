@@ -1,0 +1,21 @@
+name = "animal119-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# 계정 ID와 API 토큰은 환경변수로 넘깁니다. (CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN)
+# 저장소에는 절대 커밋하지 마세요.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "animal119-db"
+database_id = "a99c6998-f97d-49a8-a191-c904e95d690f"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "animal119-media"
+
+[observability]
+enabled = true
+
+[triggers]
+crons = ["0 18 * * *"]
