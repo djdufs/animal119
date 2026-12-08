@@ -1952,6 +1952,8 @@
       adminState.tab = adminTab.getAttribute('data-admin-tab');
       adminState.openSignups = null;
       renderDashboard();
+      var mode = $('#adminMode');
+      if (mode) mode.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (adminState.tab === 'schedules' && !state.adminSchedules) loadAdminSchedules();
       return;
     }

@@ -805,3 +805,6 @@ p{ margin:0; }
 .confirm-card h2{ font-size:17px; }
 .confirm-card p{ font-size:12.5px; font-weight:600; color:var(--brown-soft); margin-top:6px; }
 .confirm-actions{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
+
+/* 관리자 카드로 스크롤할 때 위쪽 고정 메뉴에 가리지 않게 */
+#adminMode{ scroll-margin-top: 132px; }
