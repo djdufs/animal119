@@ -31,3 +31,27 @@ INSERT OR IGNORE INTO archives (id,date,title,category,crew,people,summary) VALU
 INSERT OR IGNORE INTO archives (id,date,title,category,crew,people,summary) VALUES ('a6','2026-09-27','가을맞이 견사 청소','보호소 봉사','hamster',13,'여름 묵은 때를 벗겨내는 대청소. 창문까지 닦아서 견사가 환해졌어.');
 INSERT OR IGNORE INTO archives (id,date,title,category,crew,people,summary) VALUES ('a7','2026-09-13','반려문화 토크 & 영화 상영','캠페인','calico',16,'"개와 산책한다는 것"을 주제로 모여 이야기하고 영화 한 편을 봤어.');
 INSERT OR IGNORE INTO archives (id,date,title,category,crew,people,summary) VALUES ('a8','2026-08-23','여름 물놀이 & 미용 봉사','보호소 봉사','firefighter',10,'더위에 지친 아이들을 시원하게 씻기고 발톱·귀 청소까지.');
+
+-- 모임소개 문구 기본값 (대표가 관리자 모드 > 모임소개에서 직접 고칠 수 있어요)
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('heroKicker','청년 자원봉사 · 반려문화');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('heroTitle','어서 와,
+animal 119 마을에!');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('heroDesc','보호소 청소도, 산책도, 펫티켓 캠페인도.
+마음을 쓰는 청년들이 모여 만든 작은 마을이야.');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('introTitle','동물을 좋아하는 마음으로
+동네를 조금 더 다정하게');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('introBody1','animal 119는 청년 자원봉사·반려문화 모임이야. 한 달에 두 번, 인천 지역 보호소를 찾아 청소와 산책을 돕고, 길에서 만난 반려인과 반려동물이 서로 편안한 마을을 만들기 위해 펫티켓 캠페인을 열어.');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('introBody2','대원은 20~30대 청년 18명. 각자 본업이 있지만 주말마다 119처럼 달려가는 게 우리 방식이야.');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('act1Title','보호소 봉사');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('act1Desc','견사 청소, 물그릇 세척, 아이들 산책까지. 손이 필요한 곳에 손을 보태.');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('act2Title','반려문화 캠페인');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('act2Desc','목줄·배변봉투·펫티켓 안내. 서로의 산책이 편안해지도록 알려.');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('act3Title','후원·나눔 연결');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('act3Desc','사료와 담요 후원을 보호소에 투명하게 전달하고 정산을 공개해.');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('joinNote','반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('instagram','ani_mal119');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('email','animal119.crew@gmail.com');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('hoursNote','매달 첫째·셋째 일요일 봉사 · 신입 문의 상시');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('notice','신청은 봉사 3일 전까지! 정원이 차면 대기 명단으로 넘어가.');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('footerPlace','인천 마전동');
+INSERT OR IGNORE INTO site_settings (key,value) VALUES ('footerLead','대표 권영진');

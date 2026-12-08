@@ -51,6 +51,34 @@
   ];
   var STAMP_SLOTS = 15;
 
+  /* ----------------------------- 모임소개 기본값 -----------------------------
+     DB(site_settings)에 저장된 문구가 있으면 그 값을 쓰고, 없으면 이 기본값으로 그립니다. */
+  var ABOUT_FALLBACK = {
+    heroKicker: '청년 자원봉사 · 반려문화',
+    heroTitle: '어서 와,\nanimal 119 마을에!',
+    heroDesc: '보호소 청소도, 산책도, 펫티켓 캠페인도.\n마음을 쓰는 청년들이 모여 만든 작은 마을이야.',
+    introTitle: '동물을 좋아하는 마음으로\n동네를 조금 더 다정하게',
+    introBody1: 'animal 119는 청년 자원봉사·반려문화 모임이야. 한 달에 두 번, 인천 지역 보호소를 찾아 청소와 산책을 돕고, 길에서 만난 반려인과 반려동물이 서로 편안한 마을을 만들기 위해 펫티켓 캠페인을 열어.',
+    introBody2: '대원은 20~30대 청년 18명. 각자 본업이 있지만 주말마다 119처럼 달려가는 게 우리 방식이야.',
+    act1Title: '보호소 봉사',
+    act1Desc: '견사 청소, 물그릇 세척, 아이들 산책까지. 손이 필요한 곳에 손을 보태.',
+    act2Title: '반려문화 캠페인',
+    act2Desc: '목줄·배변봉투·펫티켓 안내. 서로의 산책이 편안해지도록 알려.',
+    act3Title: '후원·나눔 연결',
+    act3Desc: '사료와 담요 후원을 보호소에 투명하게 전달하고 정산을 공개해.',
+    joinNote: '반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.',
+    instagram: 'ani_mal119',
+    email: 'animal119.crew@gmail.com',
+    hoursNote: '매달 첫째·셋째 일요일 봉사 · 신입 문의 상시',
+    notice: '신청은 봉사 3일 전까지! 정원이 차면 대기 명단으로 넘어가.',
+    footerPlace: '인천 마전동',
+    footerLead: '대표 권영진'
+  };
+  var ABOUT_FIELDS = Object.keys(ABOUT_FALLBACK);
+  var CREW_OPTIONS = CREW_ORDER.map(function (id) {
+    return { value: id, label: CREW[id].name + ' · ' + CREW[id].nick };
+  });
+
   /* ----------------------------- 시드 데이터 ----------------------------- */
   function seedState() {
     return {
@@ -125,6 +153,8 @@
     ledger: [],
     archive: [],
     summary: { balance: 0, memberCount: 0, totalHours: 0, next: null },
+    about: null,
+    adminSchedules: null,
     online: false,
     loaded: false
   };
@@ -143,6 +173,9 @@
         if (!res.ok) {
           var err = new Error((data && data.error) || '요청을 처리하지 못했어요.');
           err.status = res.status;
+          err.code = (data && (data.code || data.error)) || null;
+          err.data = data || null;
+          err.message = (data && data.message) || err.message;
           throw err;
         }
         return data;
@@ -154,6 +187,7 @@
     state.schedules = data.schedules || [];
     state.archive = data.archives || [];
     state.summary = data.summary || state.summary;
+    if (data.about) state.about = data.about;
     state.online = true;
   }
 
@@ -164,6 +198,7 @@
     state.ledger = data.ledger || [];
     state.archive = data.archives || [];
     state.summary = data.summary || state.summary;
+    if (data.about) state.about = data.about;
     state.online = true;
   }
 
@@ -210,6 +245,7 @@
   }
 
   function renderAll() {
+    renderAbout();
     renderHome();
     renderSchedules();
     renderArchive();
@@ -288,6 +324,64 @@
     }, 2200);
   }
 
+  /* ----------------------------- 모임소개 문구 ----------------------------- */
+  function about() {
+    var out = {};
+    ABOUT_FIELDS.forEach(function (key) {
+      var v = state.about && state.about[key] != null ? state.about[key] : ABOUT_FALLBACK[key];
+      out[key] = String(v == null ? '' : v);
+    });
+    return out;
+  }
+  function rich(text, tag) {
+    return esc(text == null ? '' : text).split('animal 119').join('<' + tag + '>animal 119</' + tag + '>');
+  }
+  function lineHtml(text, tag) {
+    return String(text == null ? '' : text).split('\n').map(function (line) { return rich(line, tag); }).join('<br>');
+  }
+  function setText(sel, value) {
+    var el = $(sel);
+    if (el) el.textContent = value == null ? '' : value;
+  }
+  function setHtml(sel, value) {
+    var el = $(sel);
+    if (el) el.innerHTML = value == null ? '' : value;
+  }
+  function instagramUrl(handle) {
+    var id = String(handle || 'ani_mal119').replace(/^@/, '').replace(/[^\w.]/g, '');
+    return 'https://www.instagram.com/' + (id || 'ani_mal119') + '/';
+  }
+
+  function renderAbout() {
+    var a = about();
+    setHtml('#heroKicker', a.heroKicker.split('·').map(function (part, i, arr) {
+      return '<span>' + esc(part.trim()) + '</span>';
+    }).join(' · '));
+    setHtml('#heroTitle', lineHtml(a.heroTitle, 'em'));
+    setHtml('#heroDesc', lineHtml(a.heroDesc, 'strong'));
+    setHtml('#introTitle', lineHtml(a.introTitle, 'strong'));
+    setHtml('#introBody1', rich(a.introBody1, 'strong'));
+    setHtml('#introBody2', rich(a.introBody2, 'strong'));
+    setHtml('#aboutAct1Title', esc(a.act1Title));
+    setHtml('#aboutAct1Desc', esc(a.act1Desc));
+    setHtml('#aboutAct2Title', esc(a.act2Title));
+    setHtml('#aboutAct2Desc', esc(a.act2Desc));
+    setHtml('#aboutAct3Title', esc(a.act3Title));
+    setHtml('#aboutAct3Desc', esc(a.act3Desc));
+    setHtml('#aboutJoinNote', esc(a.joinNote));
+    setText('#aboutEmail', a.email);
+    setText('#aboutHours', a.hoursNote);
+    setHtml('#aboutNotice', esc(a.notice));
+    setText('#aboutFooterPlace', a.footerPlace);
+    setText('#aboutFooterLead', a.footerLead);
+
+    var handle = String(a.instagram || '').replace(/^@/, '');
+    var link = $('#aboutInstagram');
+    if (link) { link.href = instagramUrl(handle); link.textContent = '인스타그램 @' + handle; }
+    var cta = $('#aboutInstagramCta');
+    if (cta) cta.href = instagramUrl(handle);
+  }
+
   /* ----------------------------- 라우팅 ----------------------------- */
   var VIEW_NAMES = ['home', 'intro', 'volunteer', 'archive', 'quiz', 'dashboard'];
   var activeView = 'home';
@@ -335,7 +429,9 @@
 
   function renderTopbar() {
     var btn = $('#loginButton');
+    var logout = $('#logoutButton');
     var me = currentUser();
+    if (logout) logout.hidden = !me;
     if (me) {
       btn.innerHTML = '<span class="topbar-avatar"><img src="' + crewOf(me.crew).img + '" alt=""></span>' + esc(me.name);
       btn.setAttribute('data-view', 'dashboard');
@@ -995,69 +1091,8 @@
       }).join('') + '</ul>' +
     '</div>';
 
-    // 관리자 패널
-    var admin = '';
-    if (me.admin) {
-      admin = '<div class="card admin-card span-2">' +
-        '<div class="card-head"><h2>대표 전용 패널</h2><span class="tag tag-red">관리자</span></div>' +
-        '<div class="admin-section">' +
-          '<h3>① 대원별 출석·도장 찍기</h3>' +
-          '<p class="admin-hint">버튼을 누르면 참여 +1회, 봉사시간 +4시간이 바로 반영돼.</p>' +
-          '<div class="member-rows" style="margin-top:10px">' + state.members.map(function (m) {
-            return '<div class="member-row">' +
-              '<img src="' + crewOf(m.crew).img + '" alt="">' +
-              '<div class="m-info"><div class="m-name">' + esc(m.name) + ' <span class="l-kind">' + esc(m.role) + '</span></div>' +
-              '<div class="m-meta">' + m.joins + '회 · ' + m.hours + '시간</div></div>' +
-              '<button class="btn btn-red btn-sm" type="button" data-attend="' + m.id + '">출석 +1</button>' +
-            '</div>';
-          }).join('') + '</div>' +
-        '</div>' +
-        '<div class="admin-section">' +
-          '<h3>② 새 봉사 일정 등록</h3>' +
-          '<form class="admin-form" id="scheduleForm">' +
-            '<div class="row">' +
-              '<label class="field"><span>날짜</span><input type="date" name="date" required></label>' +
-              '<label class="field"><span>시간</span><input type="text" name="time" placeholder="10:00~14:00" required></label>' +
-            '</div>' +
-            '<label class="field"><span>일정 이름</span><input type="text" name="title" placeholder="예: 1월 정기 봉사" required></label>' +
-            '<div class="row">' +
-              '<label class="field"><span>장소</span><input type="text" name="place" placeholder="예: 해피독 보호소" required></label>' +
-              '<label class="field"><span>정원</span><input type="number" name="capacity" min="1" max="60" value="12" required></label>' +
-            '</div>' +
-            '<button class="btn btn-red btn-block" type="submit">일정 등록</button>' +
-          '</form>' +
-        '</div>' +
-        '<div class="admin-section">' +
-          '<h3>③ 회비·물품 정산 추가</h3>' +
-          '<form class="admin-form" id="ledgerForm">' +
-            '<div class="row">' +
-              '<label class="field"><span>날짜</span><input type="date" name="date" required></label>' +
-              '<label class="field"><span>구분</span><select name="kind"><option>회비</option><option>후원</option><option>지출</option><option>물품</option></select></label>' +
-            '</div>' +
-            '<label class="field"><span>내역</span><input type="text" name="title" placeholder="예: 1월 정기 회비 입금" required></label>' +
-            '<label class="field"><span>금액 (지출은 -로 입력)</span><input type="number" name="amount" placeholder="150000" step="1000"></label>' +
-            '<button class="btn btn-red btn-block" type="submit">정산 추가</button>' +
-          '</form>' +
-        '</div>' +
-        '<div class="admin-section">' +
-          '<h3>④ 추억앨범 추가</h3>' +
-          '<form class="admin-form" id="archiveForm">' +
-            '<div class="row">' +
-              '<label class="field"><span>날짜</span><input type="date" name="date" required></label>' +
-              '<label class="field"><span>카테고리</span><select name="category"><option>보호소 봉사</option><option>산책</option><option>캠페인</option><option>후원</option></select></label>' +
-            '</div>' +
-            '<label class="field"><span>제목</span><input type="text" name="title" placeholder="예: 1월 견사 대청소" required></label>' +
-            '<div class="row">' +
-              '<label class="field"><span>대표 크루</span><select name="crew"><option value="firefighter">소방견</option><option value="bichon">비숑</option><option value="chick">병아리</option><option value="hamster">햄스터</option><option value="calico">삼색고양이</option></select></label>' +
-              '<label class="field"><span>참여 인원</span><input type="number" name="people" min="0" max="200" value="10" required></label>' +
-            '</div>' +
-            '<label class="field"><span>한 줄 요약</span><input type="text" name="summary" placeholder="예: 견사 14칸 물청소와 목욕까지" required></label>' +
-            '<label class="field"><span>활동 사진 (선택 · 8MB 이하)</span><input type="file" name="photo" accept="image/*"></label>' +
-            '<button class="btn btn-red btn-block" type="submit">앨범에 추가</button>' +
-          '</form>' +
-        '</div>' +
-      '</div>';
-    }
+    // 관리자 모드 (대표만)
+    var admin = me.admin ? renderAdminMode() : '';
 
     body.innerHTML = '<div class="dash-stack">' +
       '<div class="dash-stack" style="grid-column:1/-1;gap:16px;display:grid">' +
@@ -1067,7 +1102,630 @@
     '</div>';
   }
 
+  /* ==========================================================================\n     관리자 모드 (대표 전용) — 5개 서브탭
+     👥 계정 관리 · 📅 봉사 관리 · 💰 회비·정산 · 📸 앨범 관리 · 📝 모임소개
+     ========================================================================== */
+  var STATUS_LABEL = { pending: '승인 대기', active: '정식 대원', rejected: '거절됨' };
+  var ROLE_OPTIONS = ['대표', '운영진', '일반 대원'];
+  var STATUS_OPTIONS = [
+    { value: 'active', label: '정식 대원' },
+    { value: 'pending', label: '승인 대기' },
+    { value: 'rejected', label: '거절됨' }
+  ];
+  var CATEGORY_OPTIONS = ['보호소 봉사', '산책', '캠페인', '후원', '기타'];
+  var KIND_OPTIONS = ['회비', '후원', '지출', '물품'];
+
+  var adminState = { tab: 'members', openSignups: null, loadingSchedules: false };
+
+  function pendingMembers() {
+    return state.members.filter(function (m) { return m.status === 'pending'; });
+  }
+  function activeMembers() {
+    return state.members.filter(function (m) { return m.status !== 'pending'; });
+  }
+  function crewImg(crew) { return crewOf(crew).img; }
+  function kindClass(amount) {
+    var n = Number(amount);
+    return n > 0 ? 'in' : (n < 0 ? 'out' : '');
+  }
+  function amountText(amount) {
+    var n = Number(amount);
+    if (n === 0) return '물품';
+    return (n > 0 ? '+' : '') + n.toLocaleString('ko-KR') + '원';
+  }
+
+  /* ---------- 관리자 모드 카드 ---------- */
+  function renderAdminMode() {
+    var tabs = [
+      { id: 'members', label: '👥 계정 관리' },
+      { id: 'schedules', label: '📅 봉사 관리' },
+      { id: 'ledger', label: '💰 회비·정산' },
+      { id: 'archive', label: '📸 앨범 관리' },
+      { id: 'about', label: '📝 모임소개' }
+    ];
+    var pendingCount = pendingMembers().length;
+    var html = '<div class="card admin-card span-2" id="adminMode">' +
+      '<div class="card-head"><h2>🛠️ 관리자 모드</h2><span class="tag tag-red">대표 전용</span></div>' +
+      '<div class="admin-tabs" role="tablist" aria-label="관리자 메뉴">';
+    tabs.forEach(function (t) {
+      var on = adminState.tab === t.id;
+      var badge = t.id === 'members' && pendingCount ? '<span class="tab-badge">' + pendingCount + '</span>' : '';
+      html += '<button class="admin-tab' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + on + '" data-admin-tab="' + t.id + '">' +
+        t.label + badge + '</button>';
+    });
+    html += '</div><div class="admin-panel" id="adminPanel">' + adminPanelHtml() + '</div></div>';
+    return html;
+  }
+
+  function renderAdminPanel() {
+    var panel = $('#adminPanel');
+    if (panel) panel.innerHTML = adminPanelHtml();
+  }
+
+  function adminPanelHtml() {
+    if (adminState.tab === 'schedules') return adminSchedulesHtml();
+    if (adminState.tab === 'ledger') return adminLedgerHtml();
+    if (adminState.tab === 'archive') return adminArchiveHtml();
+    if (adminState.tab === 'about') return adminAboutHtml();
+    return adminMembersHtml();
+  }
+
+  /* ---------- 👥 계정 관리 ---------- */
+  function adminMembersHtml() {
+    var pending = pendingMembers();
+    var members = activeMembers();
+    var html = '';
+    if (pending.length) {
+      html += '<div class="pending-box">' +
+        '<div class="pending-head"><h3>⏳ 가입 승인 대기</h3><span class="tag tag-yellow">' + pending.length + '명</span></div>' +
+        '<p class="admin-hint">승인하면 바로 로그인할 수 있어. 거절하면 계정이 삭제돼.</p>' +
+        '<div class="pending-list">' + pending.map(pendingRow).join('') + '</div>' +
+      '</div>';
+    }
+    html += '<div class="admin-toolbar">' +
+      '<h3>대원 목록 <span class="admin-count">' + members.length + '명</span></h3>' +
+      '<button class="btn btn-red btn-sm" type="button" data-admin-add="member">+ 새 대원 추가</button>' +
+    '</div>' +
+    '<div class="member-rows">' + members.map(memberAdminRow).join('') + '</div>';
+    return html;
+  }
+
+  function pendingRow(m) {
+    return '<div class="admin-item is-pending">' +
+      '<div class="ai-top">' +
+        '<img class="ai-avatar" src="' + crewImg(m.crew) + '" alt="">' +
+        '<div class="ai-info">' +
+          '<div class="m-name">' + esc(m.name) + ' <span class="badge-status">승인 대기</span></div>' +
+          '<div class="m-meta">' + esc(crewOf(m.crew).name) + ' 크루 · 신청 ' + esc(m.joined || '') + '</div>' +
+          (m.memo ? '<div class="m-memo">“' + esc(m.memo) + '”</div>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="ai-actions">' +
+        '<button class="btn btn-mint btn-xs" type="button" data-approve="' + m.id + '">승인</button>' +
+        '<button class="btn btn-ghost btn-xs danger" type="button" data-reject="' + m.id + '">거절</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function memberAdminRow(m) {
+    var statusTag = m.status && m.status !== 'active'
+      ? ' <span class="badge-status">' + esc(STATUS_LABEL[m.status] || m.status) + '</span>' : '';
+    return '<div class="admin-item' + (m.admin ? ' is-admin' : '') + '">' +
+      '<div class="ai-top">' +
+        '<img class="ai-avatar" src="' + crewImg(m.crew) + '" alt="">' +
+        '<div class="ai-info">' +
+          '<div class="m-name">' + esc(m.name) +
+            (m.admin ? ' <span class="badge-admin">관리자</span>' : '') + statusTag + '</div>' +
+          '<div class="m-meta">' + esc(m.role) + ' · ' + esc(crewOf(m.crew).name) + ' · ' + m.joins + '회 · ' + m.hours + '시간</div>' +
+          (m.memo ? '<div class="m-memo">“' + esc(m.memo) + '”</div>' : '') +
+        '</div>' +
+        '<button class="btn btn-cream btn-xs" type="button" data-member-edit="' + m.id + '">수정</button>' +
+      '</div>' +
+      '<div class="ai-actions">' +
+        '<button class="btn btn-mint btn-xs" type="button" data-attend="' + m.id + '">출석 +1</button>' +
+        '<button class="btn btn-ghost btn-xs" type="button" data-attend-minus="' + m.id + '">−1</button>' +
+        '<button class="btn btn-ghost btn-xs danger" type="button" data-member-del="' + m.id + '">삭제</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /* ---------- 📅 봉사 관리 ---------- */
+  function adminSchedulesHtml() {
+    var list = state.adminSchedules || state.schedules;
+    var html = '<div class="admin-toolbar">' +
+      '<h3>등록된 봉사 <span class="admin-count">' + list.length + '건</span></h3>' +
+      '<button class="btn btn-red btn-sm" type="button" data-admin-add="schedule">+ 새 봉사 일정</button>' +
+    '</div>';
+    if (!state.adminSchedules) {
+      html += '<p class="admin-hint">' + (adminState.loadingSchedules ? '신청자 명단을 불러오는 중…' : '신청자 명단을 불러오지 못했어.') + '</p>';
+    }
+    html += '<div class="admin-list">' + list.map(adminScheduleCard).join('') + '</div>';
+    return html;
+  }
+
+  function adminScheduleCard(s) {
+    var signups = s.signups || [];
+    var open = adminState.openSignups === s.id;
+    var count = signupCount(s);
+    var d = parseDate(s.date);
+    return '<div class="admin-item' + (open ? ' is-open' : '') + '">' +
+      '<div class="ai-top">' +
+        '<div class="date-badge sm"><span class="d">' + d.getDate() + '</span><span class="m">' + (d.getMonth() + 1) + '월</span></div>' +
+        '<div class="ai-info">' +
+          '<div class="m-name">' + esc(s.title) + '</div>' +
+          '<div class="m-meta">' + dateLabel(s.date) + ' ' + esc(s.time) + ' · ' + esc(s.place) + '</div>' +
+          '<div class="m-meta">신청 ' + count + '/' + s.capacity + '명 · ' + dday(s.date) + ' · 마감 ' + dateLabel(s.deadline) + '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ai-actions">' +
+        '<button class="btn btn-cream btn-xs" type="button" data-sched-signups="' + s.id + '">신청자 보기 (' + signups.length + '/' + s.capacity + ')</button>' +
+        '<button class="btn btn-ghost btn-xs" type="button" data-sched-edit="' + s.id + '">수정</button>' +
+        '<button class="btn btn-ghost btn-xs danger" type="button" data-sched-del="' + s.id + '">삭제</button>' +
+      '</div>' +
+      (open ? signupPanel(s, signups) : '') +
+    '</div>';
+  }
+
+  function signupPanel(s, signups) {
+    var taken = signups.map(function (g) { return g.memberId; });
+    var selectable = state.members.filter(function (m) {
+      return m.status === 'active' && taken.indexOf(m.id) === -1;
+    });
+    var list = signups.length
+      ? '<ul class="signup-list">' + signups.map(function (g) {
+          return '<li><img src="' + crewImg(g.crew) + '" alt=""><span class="su-name">' + esc(g.name) +
+            '<small>' + esc(g.role || '') + '</small></span>' +
+            '<button class="btn btn-ghost btn-xs danger" type="button" data-signup-remove="' + s.id + '|' + g.memberId + '">제외</button></li>';
+        }).join('') + '</ul>'
+      : '<p class="admin-hint">아직 신청한 대원이 없어.</p>';
+    var adder = selectable.length
+      ? '<div class="signup-add"><select id="signupAdd-' + s.id + '" aria-label="추가할 대원">' +
+          selectable.map(function (m) {
+            return '<option value="' + m.id + '">' + esc(m.name) + ' · ' + esc(m.role) + '</option>';
+          }).join('') + '</select>' +
+          '<button class="btn btn-mint btn-xs" type="button" data-signup-add="' + s.id + '">대원 추가</button></div>'
+      : '<p class="admin-hint">추가할 수 있는 대원이 없어.</p>';
+    return '<div class="signup-panel">' + list + adder + '</div>';
+  }
+
+  /* ---------- 💰 회비·정산 ---------- */
+  function adminLedgerHtml() {
+    var list = state.ledger.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var html = '<div class="admin-toolbar">' +
+      '<h3>정산 내역 <span class="admin-count">' + list.length + '건</span></h3>' +
+      '<button class="btn btn-red btn-sm" type="button" data-admin-add="ledger">+ 새 정산</button>' +
+    '</div>' +
+    '<div class="ledger-balance"><span>모임 회비 잔액</span><b>' + won(balance()) + '</b></div>' +
+    '<ul class="admin-ledger">' + list.map(function (item) {
+      return '<li>' +
+        '<div class="al-main">' +
+          '<span class="l-date">' + dateLabel(item.date) + '</span>' +
+          '<span class="l-title">' + esc(item.title) + ' <span class="l-kind">' + esc(item.kind) + '</span></span>' +
+          '<span class="l-amt ' + kindClass(item.amount) + '">' + amountText(item.amount) + '</span>' +
+        '</div>' +
+        '<div class="al-actions">' +
+          '<button class="btn btn-ghost btn-xs" type="button" data-ledger-edit="' + item.id + '">수정</button>' +
+          '<button class="btn btn-ghost btn-xs danger" type="button" data-ledger-del="' + item.id + '">삭제</button>' +
+        '</div>' +
+      '</li>';
+    }).join('') + '</ul>';
+    return html;
+  }
+
+  /* ---------- 📸 앨범 관리 ---------- */
+  function adminArchiveHtml() {
+    var list = state.archive.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var html = '<div class="admin-toolbar">' +
+      '<h3>추억앨범 <span class="admin-count">' + list.length + '장</span></h3>' +
+      '<button class="btn btn-red btn-sm" type="button" data-admin-add="archive">+ 새 앨범</button>' +
+    '</div>' +
+    '<div class="admin-list">' + list.map(function (a) {
+      var photo = a.photoKey
+        ? '<img class="ai-thumb" src="' + API_BASE + '/api/media/' + encodeURIComponent(a.photoKey) + '" alt="">'
+        : '<img class="ai-thumb" src="' + crewImg(a.crew) + '" alt="">';
+      return '<div class="admin-item">' +
+        '<div class="ai-top">' + photo +
+          '<div class="ai-info">' +
+            '<div class="m-name">' + esc(a.title) + '</div>' +
+            '<div class="m-meta">' + longDate(a.date) + ' · ' + esc(a.category) + ' · 대원 ' + a.people + '명</div>' +
+            '<div class="m-memo">' + esc(a.summary || '') + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="ai-actions">' +
+          '<button class="btn btn-ghost btn-xs" type="button" data-archive-edit="' + a.id + '">수정</button>' +
+          '<button class="btn btn-ghost btn-xs danger" type="button" data-archive-del="' + a.id + '">삭제</button>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+    return html;
+  }
+
+  /* ---------- 📝 모임소개 ---------- */
+  function aboutField(key, label, opts) {
+    opts = opts || {};
+    var a = about();
+    var help = opts.help ? '<small class="field-help">' + esc(opts.help) + '</small>' : '';
+    if (opts.textarea) {
+      return '<label class="field"><span>' + esc(label) + '</span>' +
+        '<textarea name="' + key + '" rows="' + (opts.rows || 3) + '" maxlength="2000">' + esc(a[key]) + '</textarea>' +
+        help + '</label>';
+    }
+    return '<label class="field"><span>' + esc(label) + '</span>' +
+      '<input type="text" name="' + key + '" maxlength="2000" value="' + esc(a[key]) + '">' + help + '</label>';
+  }
+
+  function adminAboutHtml() {
+    return '<form class="about-form" id="aboutForm">' +
+      '<p class="admin-hint">여기 적은 문구가 홈·모임소개 화면에 그대로 보여. 저장하면 바로 반영돼.</p>' +
+      '<div class="admin-section"><h3>🏠 히어로</h3>' +
+        aboutField('heroKicker', '배지 문구', { help: '가운데 점(·)으로 나누면 두 개 배지로 보여.' }) +
+        aboutField('heroTitle', '제목', { textarea: true, rows: 2, help: '줄바꿈으로 줄을 나눌 수 있어. "animal 119"는 자동으로 강조돼.' }) +
+        aboutField('heroDesc', '부제', { textarea: true, rows: 2 }) +
+      '</div>' +
+      '<div class="admin-section"><h3>🏡 모임소개</h3>' +
+        aboutField('introTitle', '소개 제목', { textarea: true, rows: 2 }) +
+        aboutField('introBody1', '소개 문단 1', { textarea: true, rows: 4 }) +
+        aboutField('introBody2', '소개 문단 2', { textarea: true, rows: 3 }) +
+      '</div>' +
+      '<div class="admin-section"><h3>🐾 주요 활동 카드</h3>' +
+        aboutField('act1Title', '활동 1 제목') +
+        aboutField('act1Desc', '활동 1 설명', { textarea: true, rows: 2 }) +
+        aboutField('act2Title', '활동 2 제목') +
+        aboutField('act2Desc', '활동 2 설명', { textarea: true, rows: 2 }) +
+        aboutField('act3Title', '활동 3 제목') +
+        aboutField('act3Desc', '활동 3 설명', { textarea: true, rows: 2 }) +
+      '</div>' +
+      '<div class="admin-section"><h3>✉️ 가입·문의 안내</h3>' +
+        aboutField('joinNote', '새로 오고 싶다면', { textarea: true, rows: 3 }) +
+        aboutField('instagram', '인스타그램 아이디', { help: '@ 없이 적어 줘. 예: ani_mal119' }) +
+        aboutField('email', '문의 메일') +
+        aboutField('hoursNote', '봉사 주기 안내') +
+        aboutField('notice', '봉사안내 공지', { textarea: true, rows: 2 }) +
+      '</div>' +
+      '<div class="admin-section"><h3>🦶 푸터</h3>' +
+        aboutField('footerPlace', '지역 표기') +
+        aboutField('footerLead', '대표 표기') +
+      '</div>' +
+      '<div class="about-actions">' +
+        '<button class="btn btn-red btn-block" type="submit">모임소개 저장</button>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-action="about-reset">기본 문구 불러오기</button>' +
+      '</div>' +
+    '</form>';
+  }
+
+  function saveAboutForm(form) {
+    var data = {};
+    ABOUT_FIELDS.forEach(function (key) {
+      var el = form.elements[key];
+      if (el) data[key] = el.value;
+    });
+    var btn = form.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+    return api('/api/admin/about', { method: 'PUT', body: { about: data } })
+      .then(function (res) {
+        if (res.about) state.about = res.about;
+        renderAbout();
+        renderAdminPanel();
+        toast('모임소개를 저장했어! 홈·모임소개에 바로 반영됐어.');
+      })
+      .catch(function (err) { toast(err.message || '저장하지 못했어.'); })
+      .then(function () {
+        var again = $('#aboutForm button[type="submit"]');
+        if (again) { again.disabled = false; again.textContent = '모임소개 저장'; }
+        else if (btn) { btn.disabled = false; btn.textContent = '모임소개 저장'; }
+      });
+  }
+
+  function resetAboutForm() {
+    var form = $('#aboutForm');
+    if (!form) return;
+    ABOUT_FIELDS.forEach(function (key) {
+      var el = form.elements[key];
+      if (el) el.value = ABOUT_FALLBACK[key];
+    });
+    toast('기본 문구를 불러왔어. 저장을 눌러야 반영돼.');
+  }
+
+  /* ---------- 관리자 폼 모달 ---------- */
+  var formHandler = null;
+
+  function closeFormModal() {
+    $('#formModal').hidden = true;
+    formHandler = null;
+  }
+
+  function fieldHtml(f) {
+    var label = esc(f.label);
+    var value = f.value == null ? '' : f.value;
+    if (f.type === 'checkbox') {
+      return '<label class="check-field"><input type="checkbox" name="' + f.name + '"' + (value ? ' checked' : '') + '>' +
+        '<span>' + label + '</span></label>';
+    }
+    if (f.type === 'select') {
+      var opts = (f.options || []).map(function (o) {
+        var val = (o && typeof o === 'object') ? o.value : o;
+        var text = (o && typeof o === 'object') ? o.label : o;
+        return '<option value="' + esc(val) + '"' + (String(val) === String(value) ? ' selected' : '') + '>' + esc(text) + '</option>';
+      }).join('');
+      return '<label class="field"><span>' + label + '</span><select name="' + f.name + '">' + opts + '</select>' +
+        (f.help ? '<small class="field-help">' + esc(f.help) + '</small>' : '') + '</label>';
+    }
+    if (f.type === 'textarea') {
+      return '<label class="field"><span>' + label + '</span><textarea name="' + f.name + '" rows="' + (f.rows || 3) + '"' +
+        ' placeholder="' + esc(f.placeholder || '') + '">' + esc(value) + '</textarea>' +
+        (f.help ? '<small class="field-help">' + esc(f.help) + '</small>' : '') + '</label>';
+    }
+    if (f.type === 'file') {
+      return '<label class="field"><span>' + label + '</span><input type="file" name="' + f.name + '" accept="image/*">' +
+        (f.help ? '<small class="field-help">' + esc(f.help) + '</small>' : '') + '</label>';
+    }
+    var attrs = 'type="' + (f.type || 'text') + '" name="' + f.name + '" value="' + esc(value) + '"' +
+      ' placeholder="' + esc(f.placeholder || '') + '"' +
+      (f.min != null ? ' min="' + f.min + '"' : '') +
+      (f.max != null ? ' max="' + f.max + '"' : '') +
+      (f.step != null ? ' step="' + f.step + '"' : '') +
+      (f.maxlength ? ' maxlength="' + f.maxlength + '"' : '') +
+      (f.inputmode ? ' inputmode="' + f.inputmode + '"' : '');
+    return '<label class="field"><span>' + label + '</span><input ' + attrs + '>' +
+      (f.help ? '<small class="field-help">' + esc(f.help) + '</small>' : '') + '</label>';
+  }
+
+  function openFormModal(opts) {
+    formHandler = opts.onSubmit || null;
+    $('#formModalTitle').textContent = opts.title || '입력';
+    $('#formModalSub').textContent = opts.sub || '';
+    $('#entityFields').innerHTML = (opts.fields || []).map(fieldHtml).join('');
+    $('#entityError').hidden = true;
+    $('#entityError').textContent = '';
+    $('#entitySubmit').textContent = opts.submitLabel || '저장';
+    $('#entitySubmit').disabled = false;
+    $('#formModal').hidden = false;
+    setTimeout(function () {
+      var first = $('#entityFields input, #entityFields select, #entityFields textarea');
+      if (first) first.focus();
+    }, 40);
+  }
+
+  function collectForm(form) {
+    var data = {};
+    Array.prototype.forEach.call(form.elements, function (el) {
+      if (!el.name) return;
+      if (el.type === 'checkbox') data[el.name] = el.checked;
+      else if (el.type === 'file') data[el.name] = el.files && el.files[0] ? el.files[0] : null;
+      else data[el.name] = el.value;
+    });
+    return data;
+  }
+
+  function applyMembers(res) {
+    if (res.members) state.members = res.members;
+    if (res.summary) state.summary = res.summary;
+    if (res.member && state.me && res.member.id === state.me.id) state.me = res.member;
+    renderAll();
+  }
+
+  function openMemberForm(member) {
+    var editing = !!member;
+    var m = member || {};
+    var fields = [
+      { name: 'name', label: '이름', value: m.name || '', maxlength: 20, placeholder: '예: 홍길동' },
+      { name: 'pin', label: editing ? '새 PIN 4자리 (바꿀 때만)' : 'PIN 4자리', value: '', maxlength: 4, inputmode: 'numeric', placeholder: '••••' },
+      { name: 'role', label: '역할', type: 'select', value: m.role || '일반 대원', options: ROLE_OPTIONS },
+      { name: 'crew', label: '크루', type: 'select', value: m.crew || 'chick', options: CREW_OPTIONS },
+      { name: 'joins', label: '참여 횟수', type: 'number', min: 0, max: 9999, value: m.joins != null ? m.joins : 0 },
+      { name: 'hours', label: '봉사 시간', type: 'number', min: 0, max: 99999, value: m.hours != null ? m.hours : 0 }
+    ];
+    if (editing) fields.push({ name: 'status', label: '계정 상태', type: 'select', value: m.status || 'active', options: STATUS_OPTIONS });
+    fields.push({ name: 'memo', label: '한 줄 메모', value: m.memo || '', maxlength: 80, placeholder: '선택' });
+    fields.push({ name: 'admin', label: '관리자 권한 주기', type: 'checkbox', value: !!m.admin });
+
+    openFormModal({
+      title: editing ? '대원 정보 수정' : '새 대원 추가',
+      sub: editing ? (m.name + ' 대원의 정보를 고쳐.') : '이름과 PIN 4자리만 있으면 바로 추가돼.',
+      submitLabel: editing ? '수정 저장' : '대원 추가',
+      fields: fields,
+      onSubmit: function (data) {
+        var payload = {
+          name: data.name, role: data.role, crew: data.crew,
+          joins: Number(data.joins || 0), hours: Number(data.hours || 0),
+          memo: data.memo, admin: !!data.admin
+        };
+        if (data.pin) payload.pin = data.pin;
+        if (editing && data.status) payload.status = data.status;
+        var path = editing ? '/api/admin/members/' + encodeURIComponent(m.id) : '/api/admin/members';
+        return api(path, { method: editing ? 'PATCH' : 'POST', body: payload }).then(function (res) {
+          closeFormModal();
+          applyMembers(res);
+          toast(editing ? (res.member ? res.member.name : m.name) + ' 대원 정보를 저장했어.' :
+            (res.member ? res.member.name : data.name) + ' 대원을 추가했어!');
+        });
+      }
+    });
+  }
+
+  function openScheduleForm(sched) {
+    var editing = !!sched;
+    var s = sched || {};
+    openFormModal({
+      title: editing ? '봉사 일정 수정' : '새 봉사 일정 등록',
+      sub: editing ? s.title : '날짜·시간·장소·정원을 채워 줘.',
+      submitLabel: editing ? '수정 저장' : '일정 등록',
+      fields: [
+        { name: 'date', label: '날짜', type: 'date', value: s.date || '' },
+        { name: 'time', label: '시간', value: s.time || '10:00~13:00', placeholder: '10:00~14:00' },
+        { name: 'title', label: '일정 이름', value: s.title || '', placeholder: '예: 1월 정기 봉사' },
+        { name: 'place', label: '장소', value: s.place || '', placeholder: '예: 해피독 보호소' },
+        { name: 'capacity', label: '정원', type: 'number', min: 1, max: 80, value: s.capacity != null ? s.capacity : 12 },
+        { name: 'base', label: '이미 확정된 인원', type: 'number', min: 0, max: 80, value: s.base != null ? s.base : 0, help: '모임 밖에서 이미 신청된 인원이야. 보통 0이야.' },
+        { name: 'deadline', label: '신청 마감일', type: 'date', value: s.deadline || s.date || '' },
+        { name: 'carpool', label: '카풀 안내', value: s.carpool || '', placeholder: '마전역 5번 출구 09:20 · 차량 2대' },
+        { name: 'items', label: '준비물 (쉼표로 구분)', type: 'textarea', rows: 2, value: (s.items || []).join(', '), placeholder: '긴팔·긴바지, 개인 물병' },
+        { name: 'note', label: '이런 봉사예요', type: 'textarea', rows: 3, value: s.note || '' }
+      ],
+      onSubmit: function (data) {
+        var payload = {
+          date: data.date,
+          time: data.time,
+          title: data.title,
+          place: data.place,
+          capacity: Number(data.capacity || 1),
+          base: Number(data.base || 0),
+          deadline: data.deadline || data.date,
+          carpool: data.carpool,
+          note: data.note,
+          items: String(data.items || '').split(/[,\n]/).map(function (x) { return x.trim(); }).filter(Boolean)
+        };
+        var path = editing ? '/api/admin/schedules/' + encodeURIComponent(s.id) : '/api/admin/schedules';
+        return api(path, { method: editing ? 'PATCH' : 'POST', body: payload }).then(function () {
+          closeFormModal();
+          toast(editing ? '봉사 일정을 수정했어.' : '새 봉사 일정을 등록했어!');
+          if (editing) {
+            return loadAdminSchedules().then(function () {
+              return refresh().then(renderAll);
+            });
+          }
+          return refresh().then(function () {
+            renderAll();
+            return loadAdminSchedules();
+          });
+        });
+      }
+    });
+  }
+
+  function openLedgerForm(item) {
+    var editing = !!item;
+    var it = item || {};
+    openFormModal({
+      title: editing ? '정산 내역 수정' : '새 정산 추가',
+      sub: editing ? it.title : '회비·후원·지출을 기록해.',
+      submitLabel: editing ? '수정 저장' : '정산 추가',
+      fields: [
+        { name: 'date', label: '날짜', type: 'date', value: it.date || '' },
+        { name: 'kind', label: '구분', type: 'select', value: it.kind || '회비', options: KIND_OPTIONS },
+        { name: 'title', label: '내역', value: it.title || '', placeholder: '예: 1월 정기 회비 입금' },
+        { name: 'amount', label: '금액 (지출은 -로)', type: 'number', step: 1000, value: it.amount != null ? it.amount : '', placeholder: '150000' }
+      ],
+      onSubmit: function (data) {
+        var payload = { date: data.date, kind: data.kind, title: data.title, amount: Number(data.amount || 0) };
+        var path = editing ? '/api/admin/ledger/' + encodeURIComponent(it.id) : '/api/admin/ledger';
+        return api(path, { method: editing ? 'PATCH' : 'POST', body: payload }).then(function (res) {
+          if (res.ledger) state.ledger = res.ledger;
+          if (res.summary) state.summary = res.summary;
+          closeFormModal();
+          renderAll();
+          toast(editing ? '정산 내역을 수정했어.' : '정산 내역을 추가했어.');
+        });
+      }
+    });
+  }
+
+  function openArchiveForm(item) {
+    var editing = !!item;
+    var a = item || {};
+    openFormModal({
+      title: editing ? '추억앨범 수정' : '새 추억앨범 추가',
+      sub: editing ? a.title : '활동 사진과 한 줄 요약을 남겨 봐.',
+      submitLabel: editing ? '수정 저장' : '앨범에 추가',
+      fields: [
+        { name: 'date', label: '날짜', type: 'date', value: a.date || '' },
+        { name: 'category', label: '카테고리', type: 'select', value: a.category || '보호소 봉사', options: CATEGORY_OPTIONS },
+        { name: 'title', label: '제목', value: a.title || '', placeholder: '예: 1월 견사 대청소' },
+        { name: 'crew', label: '대표 크루', type: 'select', value: a.crew || 'firefighter', options: CREW_OPTIONS },
+        { name: 'people', label: '참여 인원', type: 'number', min: 0, max: 500, value: a.people != null ? a.people : 10 },
+        { name: 'summary', label: '한 줄 요약', type: 'textarea', rows: 3, value: a.summary || '' },
+        { name: 'photo', label: editing ? '활동 사진 교체 (선택 · 8MB 이하)' : '활동 사진 (선택 · 8MB 이하)', type: 'file' }
+      ],
+      onSubmit: function (data) {
+        var file = data.photo;
+        var step = file ? uploadPhoto(file).then(function (key) { return key; }) : Promise.resolve(null);
+        return step.then(function (key) {
+          var payload = {
+            date: data.date, category: data.category, title: data.title, crew: data.crew,
+            people: Number(data.people || 0), summary: data.summary
+          };
+          if (key) payload.photoKey = key;
+          var path = editing ? '/api/admin/archives/' + encodeURIComponent(a.id) : '/api/admin/archives';
+          return api(path, { method: editing ? 'PATCH' : 'POST', body: payload });
+        }).then(function (res) {
+          if (res.archives) state.archive = res.archives;
+          closeFormModal();
+          renderAll();
+          toast(editing ? '앨범을 수정했어.' : '추억앨범에 추가했어!');
+        });
+      }
+    });
+  }
+
+  function openAdd(kind) {
+    if (kind === 'member') return openMemberForm(null);
+    if (kind === 'schedule') return openScheduleForm(null);
+    if (kind === 'ledger') return openLedgerForm(null);
+    if (kind === 'archive') return openArchiveForm(null);
+  }
+
+  /* ---------- 확인 모달 ---------- */
+  var confirmHandler = null;
+  function openConfirm(opts) {
+    confirmHandler = opts.onOk || null;
+    $('#confirmEmoji').textContent = opts.emoji || '🗑️';
+    $('#confirmTitle').textContent = opts.title || '정말 할까?';
+    $('#confirmText').textContent = opts.text || '';
+    $('#confirmOk').textContent = opts.okLabel || '삭제';
+    $('#confirmModal').hidden = false;
+  }
+  function closeConfirm() {
+    $('#confirmModal').hidden = true;
+    confirmHandler = null;
+  }
+
+  /* ---------- 관리자 동작 ---------- */
+  function loadAdminSchedules() {
+    adminState.loadingSchedules = true;
+    if (adminState.tab === 'schedules') renderAdminPanel();
+    return api('/api/admin/schedules').then(function (res) {
+      state.adminSchedules = res.schedules || [];
+      adminState.loadingSchedules = false;
+      if (adminState.tab === 'schedules') renderAdminPanel();
+    }).catch(function (err) {
+      adminState.loadingSchedules = false;
+      if (adminState.tab === 'schedules') renderAdminPanel();
+      toast(err.message || '신청자 명단을 불러오지 못했어.');
+    });
+  }
+
+  function approveMember(id) {
+    var m = memberById(id);
+    api('/api/admin/members/' + encodeURIComponent(id), { method: 'PATCH', body: { status: 'active' } })
+      .then(function (res) {
+        applyMembers(res);
+        toast((m ? m.name : '대원') + ' 대원 가입을 승인했어! 이제 로그인할 수 있어.');
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function deleteMember(id) {
+    var m = memberById(id);
+    if (!m) return;
+    openConfirm({
+      emoji: '🗑️',
+      title: m.name + ' 대원을 삭제할까?',
+      text: '봉사 신청 내역과 로그인 세션도 함께 정리돼. 되돌릴 수 없어.',
+      okLabel: '삭제',
+      onOk: function () {
+        return api('/api/admin/members/' + encodeURIComponent(id), { method: 'DELETE' })
+          .then(function (res) {
+            closeConfirm();
+            applyMembers(res);
+            toast(m.name + ' 대원을 삭제했어.');
+          })
+          .catch(function (err) { toast(err.message); });
+      }
+    });
+  }
+
   /* ----------------------------- 액션 ----------------------------- */
+
   function uploadPhoto(file) {
     var fd = new FormData();
     fd.append('file', file);
@@ -1107,24 +1765,53 @@
       .catch(function (err) { toast(err.message); });
   }
 
-  function attend(memberId) {
+  function attend(memberId, delta) {
     var me = currentUser();
     if (!me || !me.admin) { toast('대표만 찍을 수 있어.'); return; }
-    api('/api/admin/attendance', { method: 'POST', body: { memberId: memberId } })
+    api('/api/admin/attendance', { method: 'POST', body: { memberId: memberId, delta: delta === -1 ? -1 : 1 } })
       .then(function (data) {
+        if (data.members) state.members = data.members;
+        if (data.summary) state.summary = data.summary;
         var target = memberById(memberId);
         if (target && data.member) { target.joins = data.member.joins; target.hours = data.member.hours; }
         if (state.me && data.member && state.me.id === data.member.id) state.me = data.member;
         renderAll();
-        toast(data.member.name + ' 대원 출석 도장! (' + data.member.joins + '회 · ' + data.member.hours + '시간)');
+        var m = data.member;
+        toast(m.name + ' 대원 ' + (data.delta === -1 ? '출석 −1' : '출석 도장!') + ' (' + m.joins + '회 · ' + m.hours + '시간)');
       })
       .catch(function (err) { toast(err.message); });
+  }
+
+  function showAuthNotice(msg) {
+    var el = $('#authNotice');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+  }
+
+  function switchAuthTab(tab) {
+    var isSignup = tab === 'signup';
+    $$('.auth-tab').forEach(function (btn) {
+      var on = btn.getAttribute('data-auth-tab') === tab;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var loginPane = $('#authLoginPane');
+    var signupPane = $('#authSignupPane');
+    if (loginPane) loginPane.hidden = isSignup;
+    if (signupPane) signupPane.hidden = !isSignup;
+    var sub = $('#loginSub');
+    if (sub) sub.textContent = isSignup ? '마을 대원이 되고 싶다고? 가입 신청을 남겨 봐.' : '대원 여권에 도장을 찍으러 왔구나!';
+    var notice = $('#authNotice');
+    if (notice) notice.hidden = true;
   }
 
   function openLogin() {
     var modal = $('#loginModal');
     modal.hidden = false;
     $('#loginError').hidden = true;
+    $('#signupError').hidden = true;
+    switchAuthTab('login');
     setTimeout(function () { $('#loginName').focus(); }, 40);
   }
   function closeLogin() {
@@ -1144,6 +1831,9 @@
         token = data.token;
         try { localStorage.setItem(TOKEN_KEY, token); } catch (err) { /* 무시 */ }
         applySession(data);
+        adminState.tab = 'members';
+        adminState.openSignups = null;
+        state.adminSchedules = null;
         closeLogin();
         $('#loginForm').reset();
         $('#loginError').hidden = true;
@@ -1152,16 +1842,55 @@
         showView('dashboard');
       })
       .catch(function (err) {
-        showLoginError(err.status === 401 ? '이름이나 PIN이 맞지 않아. 다시 확인해 줘.' : '서버에 연결하지 못했어. 잠시 뒤 다시 시도해 줘.');
+        if (err.code === 'pending') {
+          showAuthNotice('⏳ ' + (err.message || '대표 승인 대기 중이야!'));
+          showLoginError('대표 승인 대기 중이야. 승인되면 로그인할 수 있어!');
+          return;
+        }
+        if (err.status === 401) { showLoginError('이름이나 PIN이 맞지 않아. 다시 확인해 줘.'); return; }
+        if (err.status === 403) { showLoginError(err.message || '지금은 로그인할 수 없어. 대표에게 문의해 줘.'); return; }
+        showLoginError('서버에 연결하지 못했어. 잠시 뒤 다시 시도해 줘.');
       })
       .then(function () {
         if (submit) { submit.disabled = false; submit.textContent = '여권 열기'; }
       });
   }
 
+  function doSignup(form) {
+    var name = $('#signupName').value.trim();
+    var pin = $('#signupPin').value.trim();
+    var crew = $('#signupCrew').value;
+    var memo = $('#signupMemo').value.trim();
+    var errEl = $('#signupError');
+    errEl.hidden = true;
+    if (!name) { errEl.textContent = '이름을 입력해 줘.'; errEl.hidden = false; return; }
+    if (!/^\d{4}$/.test(pin)) { errEl.textContent = 'PIN은 숫자 4자리로 정해 줘.'; errEl.hidden = false; return; }
+
+    var submit = form.querySelector('button[type="submit"]');
+    if (submit) { submit.disabled = true; submit.textContent = '신청 중…'; }
+    api('/api/signup', { method: 'POST', body: { name: name, pin: pin, crew: crew, memo: memo } })
+      .then(function (res) {
+        form.reset();
+        switchAuthTab('login');
+        showAuthNotice('✅ ' + (res.message || '가입 신청 완료! 대표 승인 후 로그인할 수 있어.'));
+        toast('가입 신청 완료! 대표 승인을 기다려 줘.');
+      })
+      .catch(function (err) {
+        if (err.status === 409) { errEl.textContent = err.message; errEl.hidden = false; return; }
+        errEl.textContent = err.message || '가입 신청을 보내지 못했어. 잠시 뒤 다시 시도해 줘.';
+        errEl.hidden = false;
+      })
+      .then(function () {
+        if (submit) { submit.disabled = false; submit.textContent = '가입 신청'; }
+      });
+  }
+
   function doLogout() {
     api('/api/logout', { method: 'POST' }).catch(function () { /* 무시 */ }).then(function () {
       clearSession();
+      adminState.tab = 'members';
+      adminState.openSignups = null;
+      state.adminSchedules = null;
       refresh().then(renderAll).catch(function () { useFallback(); renderAll(); });
       toast('로그아웃했어. 또 만나!');
       showView('home');
@@ -1179,12 +1908,18 @@
       return;
     }
 
+    var authTab = e.target.closest('[data-auth-tab]');
+    if (authTab) { switchAuthTab(authTab.getAttribute('data-auth-tab')); return; }
+
     var actionEl = e.target.closest('[data-action]');
     if (actionEl) {
       var action = actionEl.getAttribute('data-action');
       if (action === 'open-login') { openLogin(); return; }
       if (action === 'close-login') { closeLogin(); return; }
       if (action === 'logout') { doLogout(); return; }
+      if (action === 'close-form') { closeFormModal(); return; }
+      if (action === 'close-confirm') { closeConfirm(); return; }
+      if (action === 'about-reset') { resetAboutForm(); return; }
       if (action === 'quiz-again') { quiz.start(); return; }
       if (action === 'download-quiz') {
         if (!quiz.resultCrew) return;
@@ -1211,6 +1946,213 @@
       }
     }
 
+    /* ---------- 관리자 모드 ---------- */
+    var adminTab = e.target.closest('[data-admin-tab]');
+    if (adminTab) {
+      adminState.tab = adminTab.getAttribute('data-admin-tab');
+      adminState.openSignups = null;
+      renderDashboard();
+      if (adminState.tab === 'schedules' && !state.adminSchedules) loadAdminSchedules();
+      return;
+    }
+
+    var addBtn = e.target.closest('[data-admin-add]');
+    if (addBtn) { openAdd(addBtn.getAttribute('data-admin-add')); return; }
+
+    var approveBtn = e.target.closest('[data-approve]');
+    if (approveBtn) { approveMember(approveBtn.getAttribute('data-approve')); return; }
+
+    var rejectBtn = e.target.closest('[data-reject]');
+    if (rejectBtn) {
+      var rejectId = rejectBtn.getAttribute('data-reject');
+      var rm = memberById(rejectId);
+      openConfirm({
+        emoji: '🙅',
+        title: (rm ? rm.name : '이') + ' 가입을 거절할까?',
+        text: '가입 신청을 지워. 대원이 다시 신청할 수는 있어.',
+        okLabel: '거절',
+        onOk: function () {
+          return api('/api/admin/members/' + encodeURIComponent(rejectId), { method: 'DELETE' })
+            .then(function (res) {
+              closeConfirm();
+              applyMembers(res);
+              toast((rm ? rm.name : '대원') + ' 가입을 거절했어.');
+            })
+            .catch(function (err) { toast(err.message); });
+        }
+      });
+      return;
+    }
+
+    var memberEdit = e.target.closest('[data-member-edit]');
+    if (memberEdit) { openMemberForm(memberById(memberEdit.getAttribute('data-member-edit'))); return; }
+
+    var memberDel = e.target.closest('[data-member-del]');
+    if (memberDel) { deleteMember(memberDel.getAttribute('data-member-del')); return; }
+
+    var attendMinus = e.target.closest('[data-attend-minus]');
+    if (attendMinus) { attend(attendMinus.getAttribute('data-attend-minus'), -1); return; }
+
+    var schedEdit = e.target.closest('[data-sched-edit]');
+    if (schedEdit) {
+      var seId = schedEdit.getAttribute('data-sched-edit');
+      var found = (state.adminSchedules || []).filter(function (s) { return s.id === seId; })[0] || findSchedule(seId);
+      if (!found) { toast('일정을 찾지 못했어. 새로고침해 줘.'); return; }
+      openScheduleForm(found);
+      return;
+    }
+
+    var schedDel = e.target.closest('[data-sched-del]');
+    if (schedDel) {
+      var sdId = schedDel.getAttribute('data-sched-del');
+      var sd = (state.adminSchedules || []).filter(function (s) { return s.id === sdId; })[0] || findSchedule(sdId);
+      openConfirm({
+        emoji: '🗓️',
+        title: (sd ? sd.title : '이 일정') + '을(를) 삭제할까?',
+        text: '신청한 대원 명단도 함께 지워져. 되돌릴 수 없어.',
+        okLabel: '삭제',
+        onOk: function () {
+          return api('/api/admin/schedules/' + encodeURIComponent(sdId), { method: 'DELETE' })
+            .then(function (res) {
+              closeConfirm();
+              if (res.schedules) state.schedules = res.schedules;
+              if (state.adminSchedules) {
+                state.adminSchedules = state.adminSchedules.filter(function (s) { return s.id !== sdId; });
+              }
+              if (adminState.openSignups === sdId) adminState.openSignups = null;
+              renderAll();
+              toast('봉사 일정을 삭제했어.');
+            })
+            .catch(function (err) { toast(err.message); });
+        }
+      });
+      return;
+    }
+
+    var schedSignups = e.target.closest('[data-sched-signups]');
+    if (schedSignups) {
+      var ssId = schedSignups.getAttribute('data-sched-signups');
+      adminState.openSignups = adminState.openSignups === ssId ? null : ssId;
+      renderAdminPanel();
+      return;
+    }
+
+    var signupAdd = e.target.closest('[data-signup-add]');
+    if (signupAdd) {
+      var saId = signupAdd.getAttribute('data-signup-add');
+      var select = $('#signupAdd-' + saId);
+      if (!select || !select.value) { toast('추가할 대원을 골라 줘.'); return; }
+      api('/api/admin/schedules/' + encodeURIComponent(saId) + '/signups', { method: 'POST', body: { memberId: select.value } })
+        .then(function (res) {
+          if (res.schedules) state.schedules = res.schedules;
+          if (state.adminSchedules) {
+            state.adminSchedules = state.adminSchedules.map(function (s) {
+              return s.id === saId ? Object.assign({}, s, { signups: res.signups || [], signupCount: res.schedule ? res.schedule.signupCount : s.signupCount }) : s;
+            });
+          }
+          adminState.openSignups = saId;
+          renderAdminPanel();
+          renderSchedules();
+          toast('봉사 신청 명단에 추가했어.');
+        })
+        .catch(function (err) { toast(err.message); });
+      return;
+    }
+
+    var signupRemove = e.target.closest('[data-signup-remove]');
+    if (signupRemove) {
+      var pair = signupRemove.getAttribute('data-signup-remove').split('|');
+      api('/api/admin/schedules/' + encodeURIComponent(pair[0]) + '/signups/' + encodeURIComponent(pair[1]), { method: 'DELETE' })
+        .then(function (res) {
+          if (res.schedules) state.schedules = res.schedules;
+          if (state.adminSchedules) {
+            state.adminSchedules = state.adminSchedules.map(function (s) {
+              return s.id === pair[0] ? Object.assign({}, s, { signups: res.signups || [], signupCount: res.schedule ? res.schedule.signupCount : s.signupCount }) : s;
+            });
+          }
+          adminState.openSignups = pair[0];
+          renderAdminPanel();
+          renderSchedules();
+          toast('신청 명단에서 제외했어.');
+        })
+        .catch(function (err) { toast(err.message); });
+      return;
+    }
+
+    var ledgerEdit = e.target.closest('[data-ledger-edit]');
+    if (ledgerEdit) {
+      var leId = ledgerEdit.getAttribute('data-ledger-edit');
+      var le = state.ledger.filter(function (x) { return x.id === leId; })[0];
+      if (le) openLedgerForm(le);
+      return;
+    }
+
+    var ledgerDel = e.target.closest('[data-ledger-del]');
+    if (ledgerDel) {
+      var ldId = ledgerDel.getAttribute('data-ledger-del');
+      var ld = state.ledger.filter(function (x) { return x.id === ldId; })[0];
+      openConfirm({
+        emoji: '💰',
+        title: '정산 내역을 삭제할까?',
+        text: ld ? ld.title + ' (' + amountText(ld.amount) + ')' : '이 내역을 지워.',
+        okLabel: '삭제',
+        onOk: function () {
+          return api('/api/admin/ledger/' + encodeURIComponent(ldId), { method: 'DELETE' })
+            .then(function (res) {
+              if (res.ledger) state.ledger = res.ledger;
+              if (res.summary) state.summary = res.summary;
+              closeConfirm();
+              renderAll();
+              toast('정산 내역을 삭제했어.');
+            })
+            .catch(function (err) { toast(err.message); });
+        }
+      });
+      return;
+    }
+
+    var archiveEdit = e.target.closest('[data-archive-edit]');
+    if (archiveEdit) {
+      var aeId = archiveEdit.getAttribute('data-archive-edit');
+      var ae = state.archive.filter(function (x) { return x.id === aeId; })[0];
+      if (ae) openArchiveForm(ae);
+      return;
+    }
+
+    var archiveDel = e.target.closest('[data-archive-del]');
+    if (archiveDel) {
+      var adId = archiveDel.getAttribute('data-archive-del');
+      var ad = state.archive.filter(function (x) { return x.id === adId; })[0];
+      openConfirm({
+        emoji: '📸',
+        title: '앨범을 삭제할까?',
+        text: ad ? ad.title + ' — 사진도 함께 지워져.' : '이 앨범을 지워.',
+        okLabel: '삭제',
+        onOk: function () {
+          return api('/api/admin/archives/' + encodeURIComponent(adId), { method: 'DELETE' })
+            .then(function (res) {
+              if (res.archives) state.archive = res.archives;
+              closeConfirm();
+              renderAll();
+              toast('앨범을 삭제했어.');
+            })
+            .catch(function (err) { toast(err.message); });
+        }
+      });
+      return;
+    }
+
+    var confirmOk = e.target.closest('#confirmOk');
+    if (confirmOk) {
+      if (confirmHandler) {
+        confirmOk.disabled = true;
+        var p = confirmHandler();
+        if (p && p.then) p.then(function () { confirmOk.disabled = false; }, function () { confirmOk.disabled = false; });
+        else confirmOk.disabled = false;
+      }
+      return;
+    }
+
     var choice = e.target.closest('[data-choice]');
     if (choice) { quiz.choose(Number(choice.getAttribute('data-choice'))); return; }
 
@@ -1221,7 +2163,7 @@
     if (pick) { pickCrew(pick.getAttribute('data-pick')); return; }
 
     var attendBtn = e.target.closest('[data-attend]');
-    if (attendBtn) { attend(attendBtn.getAttribute('data-attend')); return; }
+    if (attendBtn) { attend(attendBtn.getAttribute('data-attend'), 1); return; }
 
     var filter = e.target.closest('[data-filter]');
     if (filter) {
@@ -1253,81 +2195,47 @@
       return;
     }
 
-    if (e.target.id === 'scheduleForm') {
+    if (e.target.id === 'signupForm') {
       e.preventDefault();
-      var f = e.target;
-      var date = f.date.value;
-      var title = f.title.value.trim();
-      var place = f.place.value.trim();
-      var time = f.time.value.trim();
-      var cap = Number(f.capacity.value);
-      if (!date || !title || !place || !time || !cap) { toast('모든 항목을 채워 줘.'); return; }
-      api('/api/admin/schedule', {
-        method: 'POST',
-        body: { date: date, time: time, title: title, place: place, capacity: cap }
-      }).then(function () {
-        f.reset();
-        toast('새 일정을 등록했어!');
-        return refresh();
-      }).then(renderAll).catch(function (err) { toast(err.message); });
+      doSignup(e.target);
       return;
     }
 
-    if (e.target.id === 'archiveForm') {
+    if (e.target.id === 'entityForm') {
       e.preventDefault();
-      var af = e.target;
-      var adate = af.date.value;
-      var atitle = af.title.value.trim();
-      var asummary = af.summary.value.trim();
-      if (!adate || !atitle || !asummary) { toast('날짜·제목·요약을 채워 줘.'); return; }
-      var fileInput = af.querySelector('input[name="photo"]');
-      var file = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
-      var submitBtn = af.querySelector('button[type="submit"]');
-      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = file ? '사진 올리는 중…' : '추가하는 중…'; }
-      var photoKey = null;
-      var step = file ? uploadPhoto(file).then(function (key) { photoKey = key; }) : Promise.resolve();
-      step.then(function () {
-        return api('/api/admin/archive', {
-          method: 'POST',
-          body: {
-            date: adate, title: atitle, category: af.category.value, crew: af.crew.value,
-            people: Number(af.people.value || 0), summary: asummary, photoKey: photoKey
-          }
-        });
+      if (!formHandler) return;
+      var errEl = $('#entityError');
+      var btn = $('#entitySubmit');
+      var label = btn ? btn.textContent : '';
+      errEl.hidden = true;
+      if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+      var result;
+      try {
+        result = formHandler(collectForm(e.target));
+      } catch (err) {
+        result = Promise.reject(err);
+      }
+      Promise.resolve(result).catch(function (err) {
+        errEl.textContent = (err && err.message) || '저장하지 못했어.';
+        errEl.hidden = false;
       }).then(function () {
-        af.reset();
-        toast('추억앨범에 추가했어!');
-        return refresh();
-      }).then(renderAll).catch(function (err) {
-        toast(err.message);
-      }).then(function () {
-        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = '앨범에 추가'; }
+        if (btn) { btn.disabled = false; btn.textContent = label; }
       });
       return;
     }
 
-    if (e.target.id === 'ledgerForm') {
+    if (e.target.id === 'aboutForm') {
       e.preventDefault();
-      var lf = e.target;
-      var ldate = lf.date.value;
-      var ltitle = lf.title.value.trim();
-      var lkind = lf.kind.value;
-      var amount = Number(lf.amount.value || 0);
-      if (!ldate || !ltitle) { toast('날짜와 내역을 채워 줘.'); return; }
-      api('/api/admin/ledger', {
-        method: 'POST',
-        body: { date: ldate, title: ltitle, amount: amount, kind: lkind }
-      }).then(function () {
-        lf.reset();
-        toast('정산 내역을 추가했어.');
-        return refresh();
-      }).then(renderAll).catch(function (err) { toast(err.message); });
+      saveAboutForm(e.target);
       return;
     }
   });
 
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && !$('#loginModal').hidden) closeLogin();
+    if (e.key !== 'Escape') return;
+    if (!$('#confirmModal').hidden) { closeConfirm(); return; }
+    if (!$('#formModal').hidden) { closeFormModal(); return; }
+    if (!$('#loginModal').hidden) closeLogin();
   });
 
   /* ----------------------------- 시작 ----------------------------- */

@@ -3,17 +3,44 @@
  * D1(animal119-db) + R2(animal119-media)
  *
  * 인증: POST /api/login → 세션 토큰 발급, 이후 요청은 Authorization: Bearer <token>
- * 관리자 기능은 members.is_admin = 1 인 대원만 사용할 수 있습니다.
+ * 관리자 기능(/api/admin/*)은 members.is_admin = 1 인 대원만 사용할 수 있습니다.
  */
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+  'Access-Control-Allow-Methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Access-Control-Max-Age': '86400',
 };
 
 const CREWS = ['chick', 'bichon', 'firefighter', 'hamster', 'calico'];
+const KINDS = ['회비', '후원', '지출', '물품'];
+const CATEGORIES = ['보호소 봉사', '산책', '캠페인', '후원', '기타'];
+const STATUSES = ['pending', 'active', 'rejected'];
+
+/* 모임소개·히어로·푸터 문구 기본값 (site_settings 테이블, 대표가 직접 수정) */
+const ABOUT_DEFAULTS = {
+  heroKicker: '청년 자원봉사 · 반려문화',
+  heroTitle: '어서 와,\nanimal 119 마을에!',
+  heroDesc: '보호소 청소도, 산책도, 펫티켓 캠페인도.\n마음을 쓰는 청년들이 모여 만든 작은 마을이야.',
+  introTitle: '동물을 좋아하는 마음으로\n동네를 조금 더 다정하게',
+  introBody1: 'animal 119는 청년 자원봉사·반려문화 모임이야. 한 달에 두 번, 인천 지역 보호소를 찾아 청소와 산책을 돕고, 길에서 만난 반려인과 반려동물이 서로 편안한 마을을 만들기 위해 펫티켓 캠페인을 열어.',
+  introBody2: '대원은 20~30대 청년 18명. 각자 본업이 있지만 주말마다 119처럼 달려가는 게 우리 방식이야.',
+  act1Title: '보호소 봉사',
+  act1Desc: '견사 청소, 물그릇 세척, 아이들 산책까지. 손이 필요한 곳에 손을 보태.',
+  act2Title: '반려문화 캠페인',
+  act2Desc: '목줄·배변봉투·펫티켓 안내. 서로의 산책이 편안해지도록 알려.',
+  act3Title: '후원·나눔 연결',
+  act3Desc: '사료와 담요 후원을 보호소에 투명하게 전달하고 정산을 공개해.',
+  joinNote: '반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.',
+  instagram: 'ani_mal119',
+  email: 'animal119.crew@gmail.com',
+  hoursNote: '매달 첫째·셋째 일요일 봉사 · 신입 문의 상시',
+  notice: '신청은 봉사 3일 전까지! 정원이 차면 대기 명단으로 넘어가.',
+  footerPlace: '인천 마전동',
+  footerLead: '대표 권영진',
+};
+const ABOUT_FIELDS = Object.keys(ABOUT_DEFAULTS);
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -23,6 +50,27 @@ function json(data, status = 200) {
 }
 function fail(message, status = 400) {
   return json({ error: message }, status);
+}
+
+/* ------------------------------ 입력 검증 도구 ------------------------------ */
+function str(value, max = 200) {
+  return String(value == null ? '' : value).trim().slice(0, max);
+}
+function toInt(value, fallback = 0) {
+  const n = parseInt(value, 10);
+  return Number.isFinite(n) ? n : fallback;
+}
+function clampInt(value, fallback, min, max) {
+  return Math.max(min, Math.min(max, toInt(value, fallback)));
+}
+function isDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(String(value || ''));
+}
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+function newId(prefix) {
+  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 }
 
 /* ------------------------------ 매핑 ------------------------------ */
@@ -37,6 +85,9 @@ function mapMember(row) {
     joins: row.joins,
     hours: row.hours,
     joined: row.joined,
+    status: row.status || 'active',
+    memo: row.memo || '',
+    createdAt: row.created_at || null,
   };
 }
 function mapSchedule(row, extra = {}) {
@@ -67,6 +118,15 @@ function mapArchive(row) {
     crew: row.crew, people: row.people, summary: row.summary, photoKey: row.photo_key || null,
   };
 }
+function mapSignup(row) {
+  return {
+    memberId: row.member_id,
+    name: row.name,
+    role: row.role,
+    crew: row.crew,
+    appliedAt: row.created_at || null,
+  };
+}
 
 /* ------------------------------ 데이터 묶음 ------------------------------ */
 async function loadSchedules(env, memberId) {
@@ -87,9 +147,34 @@ async function loadLedger(env) {
   const { results } = await env.DB.prepare('SELECT * FROM ledger ORDER BY date DESC, created_at DESC').all();
   return (results || []).map(mapLedger);
 }
-async function loadMembers(env) {
-  const { results } = await env.DB.prepare('SELECT * FROM members ORDER BY is_admin DESC, name ASC').all();
+async function loadMembers(env, opts) {
+  const onlyActive = !!(opts && opts.onlyActive);
+  const sql = onlyActive
+    ? "SELECT * FROM members WHERE status = 'active' ORDER BY is_admin DESC, name ASC"
+    : "SELECT * FROM members ORDER BY CASE status WHEN 'pending' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, is_admin DESC, name ASC";
+  const { results } = await env.DB.prepare(sql).all();
   return (results || []).map(mapMember);
+}
+async function loadSignups(env, scheduleId) {
+  const { results } = await env.DB.prepare(
+    `SELECT g.member_id, g.created_at, m.name, m.role, m.crew
+     FROM signups g JOIN members m ON m.id = g.member_id
+     WHERE g.schedule_id = ?1 ORDER BY g.created_at ASC`
+  ).bind(scheduleId).all();
+  return (results || []).map(mapSignup);
+}
+async function loadAllSignups(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT g.schedule_id, g.member_id, g.created_at, m.name, m.role, m.crew
+     FROM signups g JOIN members m ON m.id = g.member_id
+     ORDER BY g.created_at ASC`
+  ).all();
+  const map = {};
+  (results || []).forEach((row) => {
+    if (!map[row.schedule_id]) map[row.schedule_id] = [];
+    map[row.schedule_id].push(mapSignup(row));
+  });
+  return map;
 }
 async function summary(env) {
   const balanceRow = await env.DB.prepare('SELECT COALESCE(SUM(amount),0) AS balance FROM ledger').first();
@@ -101,6 +186,36 @@ async function summary(env) {
     totalHours: memberRow ? memberRow.hours : 0,
     next: nextRow ? { date: nextRow.date, title: nextRow.title } : null,
   };
+}
+async function adminCount(env) {
+  const row = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM members WHERE is_admin = 1').first();
+  return row ? row.cnt : 0;
+}
+
+/* ------------------------------ 모임소개 문구 ------------------------------ */
+async function loadAbout(env) {
+  const about = { ...ABOUT_DEFAULTS };
+  try {
+    const { results } = await env.DB.prepare('SELECT key, value FROM site_settings').all();
+    (results || []).forEach((row) => {
+      if (Object.prototype.hasOwnProperty.call(about, row.key) && row.value != null) about[row.key] = row.value;
+    });
+  } catch (e) { /* site_settings 테이블이 아직 없으면 기본 문구 */ }
+  return about;
+}
+async function saveAbout(env, patch) {
+  const stmts = [];
+  ABOUT_FIELDS.forEach((key) => {
+    if (!Object.prototype.hasOwnProperty.call(patch, key)) return;
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO site_settings (key, value, updated_at) VALUES (?1, ?2, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+      ).bind(key, str(patch[key], 2000))
+    );
+  });
+  if (stmts.length) await env.DB.batch(stmts);
+  return loadAbout(env);
 }
 
 /* ------------------------------ 인증 ------------------------------ */
@@ -124,17 +239,19 @@ async function requireAdmin(request, env) {
   return { me };
 }
 
-/* ------------------------------ 핸들러 ------------------------------ */
+/* ------------------------------ 공개 / 세션 ------------------------------ */
 async function handlePublic(env) {
-  const [schedules, archives, sum] = await Promise.all([loadSchedules(env), loadArchives(env), summary(env)]);
-  return json({ schedules, archives, summary: sum });
+  const [schedules, archives, sum, about] = await Promise.all([
+    loadSchedules(env), loadArchives(env), summary(env), loadAbout(env),
+  ]);
+  return json({ schedules, archives, summary: sum, about });
 }
 
 async function handleLogin(request, env) {
   const body = await readJson(request);
   if (!body) return fail('요청 형식이 올바르지 않아요.');
   const name = String(body.name || '').trim();
-  const pin = String(body.pin || '' ).trim();
+  const pin = String(body.pin || '').trim();
   if (!name || !/^\d{4}$/.test(pin)) return fail('이름과 PIN 4자리를 확인해 주세요.', 422);
 
   const row = await env.DB.prepare('SELECT * FROM members WHERE name = ?1').bind(name).first();
@@ -142,22 +259,65 @@ async function handleLogin(request, env) {
   const hash = await sha256('animal119:' + pin);
   if (hash !== row.pin_hash) return fail('이름이나 PIN이 맞지 않아요.', 401);
 
+  const status = row.status || 'active';
+  if (status === 'pending') {
+    return json({ error: 'pending', code: 'pending', message: '대표 승인 대기 중이야!' }, 403);
+  }
+  if (status !== 'active') {
+    return json({ error: '이용할 수 없는 계정이에요. 대표에게 문의해 주세요.', code: 'blocked' }, 403);
+  }
+
   const token = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, '');
   await env.DB.prepare('INSERT INTO sessions (token, member_id) VALUES (?1, ?2)').bind(token, row.id).run();
 
-  const [schedules, ledger, archives, members, sum] = await Promise.all([
-    loadSchedules(env, row.id), loadLedger(env), loadArchives(env), loadMembers(env), summary(env),
+  const [schedules, ledger, archives, members, sum, about] = await Promise.all([
+    loadSchedules(env, row.id), loadLedger(env), loadArchives(env),
+    loadMembers(env, row.is_admin ? {} : { onlyActive: true }), summary(env), loadAbout(env),
   ]);
-  return json({ token, member: mapMember(row), members, schedules, ledger, archives, summary: sum });
+  return json({ token, member: mapMember(row), members, schedules, ledger, archives, summary: sum, about });
+}
+
+async function handleSignup(request, env) {
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.');
+  const name = str(body.name, 20);
+  const pin = str(body.pin, 8);
+  const crew = CREWS.includes(body.crew) ? body.crew : 'chick';
+  const memo = str(body.memo, 200);
+  if (!name) return fail('이름을 입력해 주세요.', 422);
+  if (!/^\d{4}$/.test(pin)) return fail('PIN은 숫자 4자리로 정해 주세요.', 422);
+
+  const dup = await env.DB.prepare('SELECT id, status FROM members WHERE name = ?1').bind(name).first();
+  if (dup) {
+    if ((dup.status || 'active') === 'pending') return fail('이미 가입 신청한 이름이야. 대표 승인을 기다려 줘.', 409);
+    return fail('이미 같은 이름의 대원이 있어요. 대표에게 문의해 줘.', 409);
+  }
+
+  const id = newId('m');
+  const pinHash = await sha256('animal119:' + pin);
+  await env.DB.prepare(
+    `INSERT INTO members (id, name, pin_hash, role, is_admin, crew, joins, hours, joined, status, memo)
+     VALUES (?1,?2,?3,?4,0,?5,0,0,?6,'pending',?7)`
+  ).bind(id, name, pinHash, '일반 대원', crew, todayISO(), memo).run();
+
+  const row = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(id).first();
+  return json({
+    ok: true,
+    status: 'pending',
+    message: '가입 신청 완료! 대표 승인 후 로그인할 수 있어.',
+    member: mapMember(row),
+  }, 201);
 }
 
 async function handleSession(request, env) {
   const me = await currentMember(request, env);
   if (!me) return fail('세션이 만료됐어요. 다시 로그인해 주세요.', 401);
-  const [schedules, ledger, archives, members, sum] = await Promise.all([
-    loadSchedules(env, me.id), loadLedger(env), loadArchives(env), loadMembers(env), summary(env),
+  if ((me.status || 'active') !== 'active') return fail('이용할 수 없는 계정이에요. 대표에게 문의해 주세요.', 403);
+  const [schedules, ledger, archives, members, sum, about] = await Promise.all([
+    loadSchedules(env, me.id), loadLedger(env), loadArchives(env),
+    loadMembers(env, me.is_admin ? {} : { onlyActive: true }), summary(env), loadAbout(env),
   ]);
-  return json({ member: mapMember(me), members, schedules, ledger, archives, summary: sum });
+  return json({ member: mapMember(me), members, schedules, ledger, archives, summary: sum, about });
 }
 
 async function handleLogout(request, env) {
@@ -203,78 +363,493 @@ async function handleApply(request, env) {
   return json({ ok: true, signedUp: !existing, signupCount: sched.base + (after ? after.cnt : 0) });
 }
 
+/* ------------------------------ 관리자 · 계정 ------------------------------ */
+async function handleAdminMembers(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const [members, sum] = await Promise.all([loadMembers(env), summary(env)]);
+  const pending = members.filter((m) => m.status === 'pending');
+  return json({ members, summary: sum, me: mapMember(guard.me), pendingCount: pending.length });
+}
+
+async function handleAdminAbout(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  return json({ about: await loadAbout(env) });
+}
+
+async function handleAdminAboutUpdate(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.');
+  const patch = body.about && typeof body.about === 'object' ? body.about : body;
+  const about = await saveAbout(env, patch);
+  return json({ ok: true, about });
+}
+
+async function handleAdminMemberCreate(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.');
+
+  const name = str(body.name, 20);
+  const pin = str(body.pin, 8);
+  if (!name) return fail('이름을 입력해 주세요.', 422);
+  if (!/^\d{4}$/.test(pin)) return fail('PIN은 숫자 4자리로 정해 주세요.', 422);
+
+  const dup = await env.DB.prepare('SELECT id FROM members WHERE name = ?1').bind(name).first();
+  if (dup) return fail('같은 이름의 대원이 이미 있어요.', 409);
+
+  const id = newId('m');
+  const role = str(body.role, 20) || '일반 대원';
+  const crew = CREWS.includes(body.crew) ? body.crew : 'chick';
+  const isAdmin = body.admin ? 1 : 0;
+  const status = STATUSES.includes(body.status) ? body.status : 'active';
+  const memo = str(body.memo, 200);
+  const joins = clampInt(body.joins, 0, 0, 9999);
+  const hours = clampInt(body.hours, 0, 0, 99999);
+  const joined = isDate(body.joined) ? body.joined : todayISO();
+  const pinHash = await sha256('animal119:' + pin);
+
+  await env.DB.prepare(
+    `INSERT INTO members (id, name, pin_hash, role, is_admin, crew, joins, hours, joined, status, memo)
+     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)`
+  ).bind(id, name, pinHash, role, isAdmin, crew, joins, hours, joined, status, memo).run();
+
+  const row = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(id).first();
+  const [members, sum] = await Promise.all([loadMembers(env), summary(env)]);
+  return json({ ok: true, member: mapMember(row), members, summary: sum });
+}
+
+async function handleAdminMemberUpdate(request, env, memberId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.');
+
+  const target = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(memberId).first();
+  if (!target) return fail('대원을 찾을 수 없어요.', 404);
+
+  const sets = [];
+  const values = [];
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+
+  if (has('name')) {
+    const name = str(body.name, 20);
+    if (!name) return fail('이름을 비울 수 없어요.', 422);
+    if (name !== target.name) {
+      const dup = await env.DB.prepare('SELECT id FROM members WHERE name = ?1 AND id <> ?2').bind(name, memberId).first();
+      if (dup) return fail('같은 이름의 대원이 이미 있어요.', 409);
+    }
+    sets.push('name = ?'); values.push(name);
+  }
+  if (has('role')) {
+    sets.push('role = ?'); values.push(str(body.role, 20) || '일반 대원');
+  }
+  if (has('crew')) {
+    if (!CREWS.includes(body.crew)) return fail('없는 크루예요.', 422);
+    sets.push('crew = ?'); values.push(body.crew);
+  }
+  if (has('admin')) {
+    const isAdmin = body.admin ? 1 : 0;
+    if (target.is_admin && !isAdmin) {
+      const cnt = await adminCount(env);
+      if (cnt <= 1) return fail('관리자가 한 명은 남아 있어야 해요. 다른 대원을 먼저 관리자로 지정해 주세요.', 409);
+    }
+    sets.push('is_admin = ?'); values.push(isAdmin);
+  }
+  if (has('joins')) {
+    sets.push('joins = ?'); values.push(clampInt(body.joins, target.joins, 0, 9999));
+  }
+  if (has('hours')) {
+    sets.push('hours = ?'); values.push(clampInt(body.hours, target.hours, 0, 99999));
+  }
+  if (has('joined') && isDate(body.joined)) {
+    sets.push('joined = ?'); values.push(body.joined);
+  }
+  if (has('status')) {
+    if (!STATUSES.includes(body.status)) return fail('상태 값을 확인해 주세요.', 422);
+    if (target.is_admin && body.status !== 'active') {
+      const cnt = await adminCount(env);
+      if (cnt <= 1) return fail('관리자가 한 명은 남아 있어야 해요. 다른 대원을 먼저 관리자로 지정해 주세요.', 409);
+    }
+    sets.push('status = ?'); values.push(body.status);
+  }
+  if (has('memo')) {
+    sets.push('memo = ?'); values.push(str(body.memo, 200));
+  }
+  if (has('pin') && str(body.pin, 8)) {
+    const pin = str(body.pin, 8);
+    if (!/^\d{4}$/.test(pin)) return fail('PIN은 숫자 4자리로 정해 주세요.', 422);
+    sets.push('pin_hash = ?'); values.push(await sha256('animal119:' + pin));
+  }
+
+  if (!sets.length) return fail('바꿀 내용이 없어요.', 422);
+
+  await env.DB.prepare(`UPDATE members SET ${sets.join(', ')} WHERE id = ?`).bind(...values, memberId).run();
+
+  const row = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(memberId).first();
+  const [members, sum] = await Promise.all([loadMembers(env), summary(env)]);
+  return json({ ok: true, member: mapMember(row), members, summary: sum });
+}
+
+async function handleAdminMemberDelete(request, env, memberId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const target = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(memberId).first();
+  if (!target) return fail('대원을 찾을 수 없어요.', 404);
+
+  if (target.is_admin) {
+    const cnt = await adminCount(env);
+    if (cnt <= 1) return fail('마지막 관리자는 삭제할 수 없어요. 다른 대원을 먼저 관리자로 지정해 주세요.', 409);
+  }
+
+  await env.DB.prepare('DELETE FROM signups WHERE member_id = ?1').bind(memberId).run();
+  await env.DB.prepare('DELETE FROM sessions WHERE member_id = ?1').bind(memberId).run();
+  await env.DB.prepare('DELETE FROM members WHERE id = ?1').bind(memberId).run();
+
+  const [members, schedules, sum] = await Promise.all([
+    loadMembers(env), loadSchedules(env, guard.me.id), summary(env),
+  ]);
+  return json({ ok: true, deleted: memberId, members, schedules, summary: sum });
+}
+
 async function handleAttendance(request, env) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return guard.error;
   const body = await readJson(request);
   const memberId = body && String(body.memberId || '');
+  const delta = (body && Number(body.delta)) === -1 ? -1 : 1;
   const target = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(memberId).first();
   if (!target) return fail('대원을 찾을 수 없어요.', 404);
-  await env.DB.prepare('UPDATE members SET joins = joins + 1, hours = hours + 4 WHERE id = ?1').bind(memberId).run();
+  await env.DB.prepare(
+    'UPDATE members SET joins = MAX(0, joins + ?1), hours = MAX(0, hours + ?2) WHERE id = ?3'
+  ).bind(delta, delta * 4, memberId).run();
   const updated = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(memberId).first();
-  return json({ ok: true, member: mapMember(updated) });
+  const [members, sum] = await Promise.all([loadMembers(env), summary(env)]);
+  return json({ ok: true, delta, member: mapMember(updated), members, summary: sum });
 }
 
-async function handleAdminSchedule(request, env) {
+/* ------------------------------ 관리자 · 봉사 일정 ------------------------------ */
+async function handleAdminSchedules(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const [schedules, signups] = await Promise.all([loadSchedules(env, guard.me.id), loadAllSignups(env)]);
+  const withSignups = schedules.map((s) => ({ ...s, signups: signups[s.id] || [] }));
+  return json({ schedules: withSignups });
+}
+
+async function handleAdminScheduleCreate(request, env) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return guard.error;
   const body = await readJson(request);
   if (!body) return fail('요청 형식이 올바르지 않아요.');
-  const date = String(body.date || '');
-  const title = String(body.title || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('날짜를 확인해 주세요.', 422);
+  const date = str(body.date, 10);
+  const title = str(body.title, 80);
+  if (!isDate(date)) return fail('날짜를 확인해 주세요.', 422);
   if (!title) return fail('일정 이름을 입력해 주세요.', 422);
-  const id = 's' + Date.now().toString(36);
-  const capacity = Math.max(1, Math.min(80, parseInt(body.capacity, 10) || 12));
+
+  const id = newId('s');
+  const time = str(body.time, 30) || '10:00~13:00';
+  const place = str(body.place, 120) || '미정';
+  const capacity = clampInt(body.capacity, 12, 1, 80);
+  const base = clampInt(body.base, 0, 0, 80);
+  const deadline = isDate(body.deadline) ? body.deadline : date;
+  const items = Array.isArray(body.items) && body.items.length
+    ? body.items.map((it) => str(it, 40)).filter(Boolean)
+    : ['편한 복장', '개인 물병'];
+  const carpool = str(body.carpool, 200) || '추후 공지';
+  const note = str(body.note, 300) || '대표가 새로 등록한 일정이에요.';
+
   await env.DB.prepare(
     `INSERT INTO schedules (id, date, time, title, place, capacity, base, deadline, items, carpool, note)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?2, ?7, ?8, ?9)`
-  ).bind(
-    id, date, String(body.time || '10:00~13:00'), title, String(body.place || '미정'), capacity,
-    JSON.stringify(['편한 복장', '개인 물병']), String(body.carpool || '추후 공지'),
-    String(body.note || '대표가 새로 등록한 일정이에요.')
-  ).run();
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`
+  ).bind(id, date, time, title, place, capacity, base, deadline, JSON.stringify(items), carpool, note).run();
+
   const schedules = await loadSchedules(env, guard.me.id);
   return json({ ok: true, id, schedules });
 }
 
-async function handleAdminLedger(request, env) {
+async function handleAdminScheduleUpdate(request, env, scheduleId) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return guard.error;
   const body = await readJson(request);
   if (!body) return fail('요청 형식이 올바르지 않아요.');
-  const date = String(body.date || '');
-  const title = String(body.title || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) return fail('날짜와 내역을 입력해 주세요.', 422);
-  const amount = parseInt(body.amount, 10) || 0;
-  const kind = ['회비', '후원', '지출', '물품'].includes(body.kind) ? body.kind : '회비';
-  const id = 'l' + Date.now().toString(36);
+
+  const target = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(scheduleId).first();
+  if (!target) return fail('일정을 찾을 수 없어요.', 404);
+
+  const sets = [];
+  const values = [];
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+
+  if (has('date')) {
+    const date = str(body.date, 10);
+    if (!isDate(date)) return fail('날짜를 확인해 주세요.', 422);
+    sets.push('date = ?'); values.push(date);
+  }
+  if (has('time')) {
+    const time = str(body.time, 30);
+    if (!time) return fail('시간을 입력해 주세요.', 422);
+    sets.push('time = ?'); values.push(time);
+  }
+  if (has('title')) {
+    const title = str(body.title, 80);
+    if (!title) return fail('일정 이름을 비울 수 없어요.', 422);
+    sets.push('title = ?'); values.push(title);
+  }
+  if (has('place')) {
+    const place = str(body.place, 120);
+    if (!place) return fail('장소를 비울 수 없어요.', 422);
+    sets.push('place = ?'); values.push(place);
+  }
+  if (has('capacity')) {
+    const capacity = clampInt(body.capacity, target.capacity, 1, 80);
+    const cntRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM signups WHERE schedule_id = ?1').bind(scheduleId).first();
+    const taken = target.base + (cntRow ? cntRow.cnt : 0);
+    if (capacity < taken) return fail(`이미 신청한 ${taken}명보다 정원을 작게 줄일 수 없어요.`, 409);
+    sets.push('capacity = ?'); values.push(capacity);
+  }
+  if (has('base')) {
+    sets.push('base = ?'); values.push(clampInt(body.base, target.base, 0, 80));
+  }
+  if (has('deadline')) {
+    const deadline = str(body.deadline, 10);
+    if (deadline && !isDate(deadline)) return fail('신청 마감일을 확인해 주세요.', 422);
+    sets.push('deadline = ?'); values.push(deadline || (has('date') ? str(body.date, 10) : target.date));
+  }
+  if (has('items')) {
+    const items = Array.isArray(body.items)
+      ? body.items.map((it) => str(it, 40)).filter(Boolean)
+      : String(body.items || '').split(/[,\n]/).map((it) => str(it, 40)).filter(Boolean);
+    sets.push('items = ?'); values.push(JSON.stringify(items));
+  }
+  if (has('carpool')) { sets.push('carpool = ?'); values.push(str(body.carpool, 200)); }
+  if (has('note')) { sets.push('note = ?'); values.push(str(body.note, 300)); }
+
+  if (!sets.length) return fail('바꿀 내용이 없어요.', 422);
+  await env.DB.prepare(`UPDATE schedules SET ${sets.join(', ')} WHERE id = ?`).bind(...values, scheduleId).run();
+
+  const [schedules, signups] = await Promise.all([loadSchedules(env, guard.me.id), loadSignups(env, scheduleId)]);
+  const updated = schedules.find((s) => s.id === scheduleId) || null;
+  return json({ ok: true, schedule: updated ? { ...updated, signups } : null, schedules });
+}
+
+async function handleAdminScheduleDelete(request, env, scheduleId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const target = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(scheduleId).first();
+  if (!target) return fail('일정을 찾을 수 없어요.', 404);
+
+  await env.DB.prepare('DELETE FROM signups WHERE schedule_id = ?1').bind(scheduleId).run();
+  await env.DB.prepare('DELETE FROM schedules WHERE id = ?1').bind(scheduleId).run();
+
+  const [schedules, sum] = await Promise.all([loadSchedules(env, guard.me.id), summary(env)]);
+  return json({ ok: true, deleted: scheduleId, schedules, summary: sum });
+}
+
+async function handleAdminSignupAdd(request, env, scheduleId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  const memberId = body && str(body.memberId, 40);
+  if (!memberId) return fail('추가할 대원을 골라 주세요.', 422);
+
+  const sched = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(scheduleId).first();
+  if (!sched) return fail('일정을 찾을 수 없어요.', 404);
+  const member = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(memberId).first();
+  if (!member) return fail('대원을 찾을 수 없어요.', 404);
+
+  const exists = await env.DB.prepare(
+    'SELECT 1 AS x FROM signups WHERE schedule_id = ?1 AND member_id = ?2'
+  ).bind(scheduleId, memberId).first();
+  if (exists) return fail(`${member.name} 대원은 이미 신청했어요.`, 409);
+
+  const cntRow = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM signups WHERE schedule_id = ?1').bind(scheduleId).first();
+  const taken = sched.base + (cntRow ? cntRow.cnt : 0);
+  if (taken >= sched.capacity) return fail('정원이 마감됐어요. 정원을 먼저 늘려 주세요.', 409);
+
+  await env.DB.prepare('INSERT INTO signups (schedule_id, member_id) VALUES (?1, ?2)')
+    .bind(scheduleId, memberId).run().catch(function () { /* 중복 */ });
+
+  const [signups, schedules] = await Promise.all([loadSignups(env, scheduleId), loadSchedules(env, guard.me.id)]);
+  const updated = schedules.find((s) => s.id === scheduleId) || null;
+  return json({ ok: true, signups, schedule: updated ? { ...updated, signups } : null, schedules });
+}
+
+async function handleAdminSignupDelete(request, env, scheduleId, memberId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const target = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(scheduleId).first();
+  if (!target) return fail('일정을 찾을 수 없어요.', 404);
+
+  const exists = await env.DB.prepare(
+    'SELECT 1 AS x FROM signups WHERE schedule_id = ?1 AND member_id = ?2'
+  ).bind(scheduleId, memberId).first();
+  if (!exists) return fail('이미 신청 명단에 없는 대원이에요.', 404);
+
+  await env.DB.prepare('DELETE FROM signups WHERE schedule_id = ?1 AND member_id = ?2').bind(scheduleId, memberId).run();
+
+  const [signups, schedules] = await Promise.all([loadSignups(env, scheduleId), loadSchedules(env, guard.me.id)]);
+  const updated = schedules.find((s) => s.id === scheduleId) || null;
+  return json({ ok: true, signups, schedule: updated ? { ...updated, signups } : null, schedules });
+}
+
+/* ------------------------------ 관리자 · 회비 ------------------------------ */
+async function handleAdminLedgerCreate(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.');
+  const date = str(body.date, 10);
+  const title = str(body.title, 120);
+  if (!isDate(date) || !title) return fail('날짜와 내역을 입력해 주세요.', 422);
+  const amount = toInt(body.amount, 0);
+  const kind = KINDS.includes(body.kind) ? body.kind : '회비';
+  const id = newId('l');
   await env.DB.prepare('INSERT INTO ledger (id, date, title, amount, kind) VALUES (?1,?2,?3,?4,?5)')
     .bind(id, date, title, amount, kind).run();
   const [ledger, sum] = await Promise.all([loadLedger(env), summary(env)]);
   return json({ ok: true, id, ledger, summary: sum });
 }
 
-async function handleAdminArchive(request, env) {
+async function handleAdminLedgerUpdate(request, env, ledgerId) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return guard.error;
   const body = await readJson(request);
   if (!body) return fail('요청 형식이 올바르지 않아요.');
-  const date = String(body.date || '');
-  const title = String(body.title || '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !title) return fail('날짜와 제목을 입력해 주세요.', 422);
-  const id = 'a' + Date.now().toString(36);
+  const target = await env.DB.prepare('SELECT * FROM ledger WHERE id = ?1').bind(ledgerId).first();
+  if (!target) return fail('정산 내역을 찾을 수 없어요.', 404);
+
+  const sets = [];
+  const values = [];
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+  if (has('date')) {
+    const date = str(body.date, 10);
+    if (!isDate(date)) return fail('날짜를 확인해 주세요.', 422);
+    sets.push('date = ?'); values.push(date);
+  }
+  if (has('title')) {
+    const title = str(body.title, 120);
+    if (!title) return fail('내역을 비울 수 없어요.', 422);
+    sets.push('title = ?'); values.push(title);
+  }
+  if (has('amount')) { sets.push('amount = ?'); values.push(toInt(body.amount, target.amount)); }
+  if (has('kind')) {
+    if (!KINDS.includes(body.kind)) return fail('구분을 확인해 주세요.', 422);
+    sets.push('kind = ?'); values.push(body.kind);
+  }
+  if (!sets.length) return fail('바꿀 내용이 없어요.', 422);
+
+  await env.DB.prepare(`UPDATE ledger SET ${sets.join(', ')} WHERE id = ?`).bind(...values, ledgerId).run();
+  const [ledger, sum] = await Promise.all([loadLedger(env), summary(env)]);
+  return json({ ok: true, ledger, summary: sum });
+}
+
+async function handleAdminLedgerDelete(request, env, ledgerId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const target = await env.DB.prepare('SELECT * FROM ledger WHERE id = ?1').bind(ledgerId).first();
+  if (!target) return fail('정산 내역을 찾을 수 없어요.', 404);
+  await env.DB.prepare('DELETE FROM ledger WHERE id = ?1').bind(ledgerId).run();
+  const [ledger, sum] = await Promise.all([loadLedger(env), summary(env)]);
+  return json({ ok: true, deleted: ledgerId, ledger, summary: sum });
+}
+
+/* ------------------------------ 관리자 · 앨범 ------------------------------ */
+async function handleAdminArchiveCreate(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.');
+  const date = str(body.date, 10);
+  const title = str(body.title, 100);
+  if (!isDate(date) || !title) return fail('날짜와 제목을 입력해 주세요.', 422);
+  const id = newId('a');
   await env.DB.prepare(
     `INSERT INTO archives (id, date, title, category, crew, people, summary, photo_key)
      VALUES (?1,?2,?3,?4,?5,?6,?7,?8)`
   ).bind(
-    id, date, title, String(body.category || '보호소 봉사'), CREWS.includes(body.crew) ? body.crew : 'firefighter',
-    parseInt(body.people, 10) || 0, String(body.summary || ''), body.photoKey ? String(body.photoKey) : null
+    id, date, title,
+    CATEGORIES.includes(body.category) ? body.category : (str(body.category, 30) || '보호소 봉사'),
+    CREWS.includes(body.crew) ? body.crew : 'firefighter',
+    clampInt(body.people, 0, 0, 500), str(body.summary, 400),
+    body.photoKey ? str(body.photoKey, 300) : null
   ).run();
   const archives = await loadArchives(env);
   return json({ ok: true, id, archives });
 }
 
+async function handleAdminArchiveUpdate(request, env, archiveId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.');
+  const target = await env.DB.prepare('SELECT * FROM archives WHERE id = ?1').bind(archiveId).first();
+  if (!target) return fail('앨범을 찾을 수 없어요.', 404);
+
+  const sets = [];
+  const values = [];
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+  if (has('date')) {
+    const date = str(body.date, 10);
+    if (!isDate(date)) return fail('날짜를 확인해 주세요.', 422);
+    sets.push('date = ?'); values.push(date);
+  }
+  if (has('title')) {
+    const title = str(body.title, 100);
+    if (!title) return fail('제목을 비울 수 없어요.', 422);
+    sets.push('title = ?'); values.push(title);
+  }
+  if (has('category')) { sets.push('category = ?'); values.push(str(body.category, 30) || '보호소 봉사'); }
+  if (has('crew')) {
+    if (!CREWS.includes(body.crew)) return fail('없는 크루예요.', 422);
+    sets.push('crew = ?'); values.push(body.crew);
+  }
+  if (has('people')) { sets.push('people = ?'); values.push(clampInt(body.people, target.people, 0, 500)); }
+  if (has('summary')) { sets.push('summary = ?'); values.push(str(body.summary, 400)); }
+  if (has('photoKey')) { sets.push('photo_key = ?'); values.push(body.photoKey ? str(body.photoKey, 300) : null); }
+
+  if (!sets.length) return fail('바꿀 내용이 없어요.', 422);
+  await env.DB.prepare(`UPDATE archives SET ${sets.join(', ')} WHERE id = ?`).bind(...values, archiveId).run();
+
+  // 사진을 바꾸거나 지우면 예전 R2 객체를 정리한다.
+  if (has('photoKey') && target.photo_key && target.photo_key !== body.photoKey) {
+    await deleteMediaObject(env, target.photo_key);
+  }
+
+  const archives = await loadArchives(env);
+  return json({ ok: true, archive: archives.find((a) => a.id === archiveId) || null, archives });
+}
+
+async function handleAdminArchiveDelete(request, env, archiveId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const target = await env.DB.prepare('SELECT * FROM archives WHERE id = ?1').bind(archiveId).first();
+  if (!target) return fail('앨범을 찾을 수 없어요.', 404);
+  await env.DB.prepare('DELETE FROM archives WHERE id = ?1').bind(archiveId).run();
+  if (target.photo_key) await deleteMediaObject(env, target.photo_key);
+  const archives = await loadArchives(env);
+  return json({ ok: true, deleted: archiveId, archives });
+}
+
+function mediaKeyOf(value) {
+  let key = String(value || '').trim();
+  if (!key) return '';
+  if (key.startsWith('/api/media/')) key = key.slice('/api/media/'.length);
+  else if (key.startsWith('api/media/')) key = key.slice('api/media/'.length);
+  return decodeURIComponent(key.replace(/^\/+/, ''));
+}
+async function deleteMediaObject(env, value) {
+  if (!env.MEDIA) return false;
+  const key = mediaKeyOf(value);
+  if (!key) return false;
+  try { await env.MEDIA.delete(key); return true; } catch (e) { return false; }
+}
+
+/* ------------------------------ 업로드 / 미디어 ------------------------------ */
 async function handleUpload(request, env) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return guard.error;
@@ -313,29 +888,95 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
+    const method = request.method;
 
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
 
     try {
-      if (request.method === 'GET' && (path === '/' || path === '/api')) {
+      if (method === 'GET' && (path === '/' || path === '/api')) {
         return json({ name: 'animal 119 API', ok: true, docs: 'GET /api/public, POST /api/login, ...' });
       }
-      if (request.method === 'GET' && path === '/api/health') {
+      if (method === 'GET' && path === '/api/health') {
         const row = await env.DB.prepare('SELECT COUNT(*) AS members FROM members').first();
         return json({ ok: true, members: row ? row.members : 0, r2: !!env.MEDIA });
       }
-      if (request.method === 'GET' && path === '/api/public') return handlePublic(env);
-      if (request.method === 'POST' && path === '/api/login') return handleLogin(request, env);
-      if (request.method === 'POST' && path === '/api/logout') return handleLogout(request, env);
-      if (request.method === 'GET' && path === '/api/session') return handleSession(request, env);
-      if (request.method === 'POST' && path === '/api/member/character') return handleCharacter(request, env);
-      if (request.method === 'POST' && path === '/api/schedule/apply') return handleApply(request, env);
-      if (request.method === 'POST' && path === '/api/admin/attendance') return handleAttendance(request, env);
-      if (request.method === 'POST' && path === '/api/admin/schedule') return handleAdminSchedule(request, env);
-      if (request.method === 'POST' && path === '/api/admin/ledger') return handleAdminLedger(request, env);
-      if (request.method === 'POST' && path === '/api/admin/archive') return handleAdminArchive(request, env);
-      if (request.method === 'POST' && path === '/api/upload') return handleUpload(request, env);
-      if (request.method === 'GET' && path.startsWith('/api/media/')) {
+      if (method === 'GET' && path === '/api/public') return handlePublic(env);
+      if (method === 'POST' && path === '/api/signup') return handleSignup(request, env);
+      if (method === 'POST' && path === '/api/login') return handleLogin(request, env);
+      if (method === 'POST' && path === '/api/logout') return handleLogout(request, env);
+      if (method === 'GET' && path === '/api/session') return handleSession(request, env);
+      if (method === 'POST' && path === '/api/member/character') return handleCharacter(request, env);
+      if (method === 'POST' && path === '/api/schedule/apply') return handleApply(request, env);
+      if (method === 'POST' && path === '/api/admin/attendance') return handleAttendance(request, env);
+
+      /* ---- 관리자 · 모임소개 ---- */
+      if (path === '/api/admin/about') {
+        if (method === 'GET') return handleAdminAbout(request, env);
+        if (method === 'PUT' || method === 'PATCH' || method === 'POST') return handleAdminAboutUpdate(request, env);
+      }
+
+      /* ---- 관리자 · 계정 ---- */
+      if (path === '/api/admin/members') {
+        if (method === 'GET') return handleAdminMembers(request, env);
+        if (method === 'POST') return handleAdminMemberCreate(request, env);
+      }
+      let m = path.match(/^\/api\/admin\/members\/([^/]+)$/);
+      if (m) {
+        const id = decodeURIComponent(m[1]);
+        if (method === 'PATCH' || method === 'PUT') return handleAdminMemberUpdate(request, env, id);
+        if (method === 'DELETE') return handleAdminMemberDelete(request, env, id);
+      }
+
+      /* ---- 관리자 · 봉사 일정 ---- */
+      if (path === '/api/admin/schedules') {
+        if (method === 'GET') return handleAdminSchedules(request, env);
+        if (method === 'POST') return handleAdminScheduleCreate(request, env);
+      }
+      if (method === 'POST' && path === '/api/admin/schedule') return handleAdminScheduleCreate(request, env);
+      m = path.match(/^\/api\/admin\/schedules\/([^/]+)\/signups\/([^/]+)$/);
+      if (m) {
+        const scheduleId = decodeURIComponent(m[1]);
+        const memberId = decodeURIComponent(m[2]);
+        if (method === 'DELETE') return handleAdminSignupDelete(request, env, scheduleId, memberId);
+      }
+      m = path.match(/^\/api\/admin\/schedules\/([^/]+)\/signups$/);
+      if (m) {
+        const scheduleId = decodeURIComponent(m[1]);
+        if (method === 'POST') return handleAdminSignupAdd(request, env, scheduleId);
+        if (method === 'GET') {
+          const guard = await requireAdmin(request, env);
+          if (guard.error) return guard.error;
+          return json({ signups: await loadSignups(env, scheduleId) });
+        }
+      }
+      m = path.match(/^\/api\/admin\/schedules\/([^/]+)$/);
+      if (m) {
+        const id = decodeURIComponent(m[1]);
+        if (method === 'PATCH' || method === 'PUT') return handleAdminScheduleUpdate(request, env, id);
+        if (method === 'DELETE') return handleAdminScheduleDelete(request, env, id);
+      }
+
+      /* ---- 관리자 · 회비 ---- */
+      if (path === '/api/admin/ledger' && method === 'POST') return handleAdminLedgerCreate(request, env);
+      m = path.match(/^\/api\/admin\/ledger\/([^/]+)$/);
+      if (m) {
+        const id = decodeURIComponent(m[1]);
+        if (method === 'PATCH' || method === 'PUT') return handleAdminLedgerUpdate(request, env, id);
+        if (method === 'DELETE') return handleAdminLedgerDelete(request, env, id);
+      }
+
+      /* ---- 관리자 · 앨범 ---- */
+      if (path === '/api/admin/archives' && method === 'POST') return handleAdminArchiveCreate(request, env);
+      m = path.match(/^\/api\/admin\/archives\/([^/]+)$/);
+      if (m) {
+        const id = decodeURIComponent(m[1]);
+        if (method === 'PATCH' || method === 'PUT') return handleAdminArchiveUpdate(request, env, id);
+        if (method === 'DELETE') return handleAdminArchiveDelete(request, env, id);
+      }
+
+      /* ---- 업로드 / 미디어 ---- */
+      if (method === 'POST' && path === '/api/upload') return handleUpload(request, env);
+      if (method === 'GET' && path.startsWith('/api/media/')) {
         return handleMedia(env, decodeURIComponent(path.slice('/api/media/'.length)), request);
       }
       return fail('없는 주소예요.', 404);

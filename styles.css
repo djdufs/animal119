@@ -700,3 +700,108 @@ p{ margin:0; }
 @media print{
   .topbar,.nook-nav,.site-footer,.hero-cta{ display:none; }
 }
+
+/* ==========================================================================
+   관리자 모드 · 회원가입 · 모임소개 편집
+   ========================================================================== */
+.btn-mint{ background:var(--mint); color:#22523C; }
+.btn-mint:hover{ background:#CBEEDB; }
+.btn-xs{ padding:5px 10px; font-size:11.5px; border-width:2px; border-radius:999px; box-shadow:0 2px 0 rgba(74,55,40,.7); font-weight:800; }
+.btn.danger{ color:var(--red-deep); }
+.btn-logout{ display:none; font-size:12px; padding:7px 12px; }
+@media (min-width:560px){ .btn-logout{ display:inline-flex; } }
+
+/* ---------- 로그인 / 회원가입 ---------- */
+.auth-tabs{ display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:14px; background:var(--cream-3); border:2px solid var(--line-soft); border-radius:999px; padding:4px; }
+.auth-tab{ border:none; background:transparent; border-radius:999px; padding:8px 4px; font-size:13px; font-weight:900; color:var(--brown-soft); }
+.auth-tab.is-active{ background:#fff; color:var(--brown); border:2px solid var(--line); box-shadow:0 2px 0 rgba(74,55,40,.55); }
+.auth-notice{
+  margin-top:14px; font-size:12px; font-weight:800; line-height:1.5;
+  background:#EAF7F0; color:#22523C; border:2px solid var(--mint-deep); border-radius:14px; padding:10px 12px;
+}
+.check-field{ display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:800; color:var(--brown-soft); background:#fff; border:2px solid var(--line-soft); border-radius:12px; padding:9px 11px; }
+.check-field input{ width:18px; height:18px; accent-color:var(--red); }
+.field textarea{
+  width:100%; font-family:inherit; font-size:13px; font-weight:700; color:var(--brown); line-height:1.5;
+  background:#fff; border:2px solid var(--line); border-radius:12px; padding:9px 11px; resize:vertical;
+}
+.field textarea:focus{ outline:3px solid rgba(255,82,82,.35); outline-offset:1px; }
+.field-help{ font-size:10.5px; font-weight:700; color:#A08D77; }
+
+/* ---------- 관리자 모드 ---------- */
+.admin-tabs{ display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 4px; }
+.admin-tab{
+  position:relative; border:2px solid var(--line-soft); background:#fff; color:var(--brown-soft);
+  border-radius:999px; padding:7px 12px; font-size:12px; font-weight:900; white-space:nowrap;
+}
+.admin-tab.is-active{ background:var(--red); color:#fff; border-color:var(--line); box-shadow:0 2px 0 rgba(74,55,40,.6); }
+.tab-badge{
+  display:inline-grid; place-items:center; min-width:16px; height:16px; margin-left:5px; padding:0 4px;
+  border-radius:999px; background:var(--yellow); color:var(--brown); font-size:10px; font-weight:900;
+}
+.admin-panel{ margin-top:12px; }
+.admin-toolbar{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+.admin-toolbar h3{ font-size:14px; }
+.admin-count{ font-size:11px; font-weight:900; color:var(--brown-soft); background:#fff; border:1.5px solid var(--line-soft); border-radius:999px; padding:1px 7px; margin-left:4px; }
+.admin-hint{ font-size:11.5px; font-weight:600; color:var(--brown-soft); }
+.admin-list, .member-rows, .pending-list{ display:grid; gap:8px; }
+.admin-item{
+  background:#fff; border:2px solid var(--line-soft); border-radius:16px; padding:9px 11px;
+}
+.admin-item.is-admin{ border-color:var(--red); background:#FFF9F8; }
+.admin-item.is-pending{ border-style:dashed; border-color:var(--yellow); background:#FFFBEC; }
+.admin-item.is-open{ border-color:var(--line); }
+.ai-top{ display:flex; align-items:flex-start; gap:10px; }
+.ai-avatar{ width:40px; height:40px; flex:none; border-radius:12px; object-fit:cover; border:2px solid var(--line-soft); }
+.ai-thumb{ width:52px; height:52px; flex:none; border-radius:12px; object-fit:cover; border:2px solid var(--line-soft); background:var(--cream-3); }
+.ai-info{ flex:1 1 auto; min-width:0; }
+.ai-info .m-name{ font-size:13.5px; font-weight:900; line-height:1.3; }
+.ai-info .m-meta{ font-size:11px; font-weight:700; color:var(--brown-soft); }
+.ai-info .m-memo{ font-size:11px; font-weight:600; color:var(--brown-soft); margin-top:2px; overflow-wrap:anywhere; }
+.badge-admin{ display:inline-block; font-size:9.5px; font-weight:900; background:var(--red); color:#fff; border-radius:6px; padding:1px 6px; vertical-align:1px; }
+.badge-status{ display:inline-block; font-size:9.5px; font-weight:900; background:var(--yellow-soft); color:#7A5A1E; border-radius:6px; padding:1px 6px; vertical-align:1px; }
+.ai-actions{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; padding-top:8px; border-top:1.5px dashed rgba(74,55,40,.14); }
+.pending-box{ background:#FFF8E2; border:2.5px dashed var(--yellow); border-radius:18px; padding:11px; margin-bottom:14px; }
+.pending-head{ display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+.pending-head h3{ font-size:13.5px; }
+.pending-list{ margin-top:8px; }
+.date-badge.sm{ width:44px; padding:5px 3px; border-radius:12px; }
+.date-badge.sm .d{ font-size:16px; }
+.date-badge.sm .m{ font-size:9px; }
+
+/* 신청자 명단 */
+.signup-panel{ margin-top:10px; padding-top:10px; border-top:2px dashed rgba(74,55,40,.16); display:grid; gap:8px; }
+.signup-list{ list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.signup-list li{ display:flex; align-items:center; gap:8px; background:var(--cream-2); border:1.5px solid var(--line-soft); border-radius:12px; padding:5px 8px; }
+.signup-list img{ width:28px; height:28px; border-radius:9px; object-fit:cover; border:1.5px solid var(--line-soft); }
+.signup-list .su-name{ flex:1 1 auto; min-width:0; font-size:12px; font-weight:900; display:grid; line-height:1.25; }
+.signup-list .su-name small{ font-size:10px; font-weight:700; color:var(--brown-soft); }
+.signup-add{ display:flex; gap:6px; align-items:center; }
+.signup-add select{
+  flex:1 1 auto; min-width:0; font-family:inherit; font-size:12.5px; font-weight:700; color:var(--brown);
+  background:#fff; border:2px solid var(--line); border-radius:12px; padding:8px 10px; appearance:none; -webkit-appearance:none;
+}
+
+/* 회비·앨범 목록 */
+.admin-ledger{ list-style:none; margin:10px 0 0; padding:0; display:grid; gap:7px; }
+.admin-ledger li{ background:#fff; border:2px solid var(--line-soft); border-radius:14px; padding:8px 10px; }
+.al-main{ display:flex; align-items:flex-start; gap:8px; font-size:12.5px; font-weight:600; }
+.al-main .l-date{ font-size:11px; font-weight:800; color:var(--brown-soft); flex:none; width:44px; }
+.al-main .l-title{ flex:1 1 auto; min-width:0; line-height:1.4; }
+.al-main .l-kind{ font-size:9.5px; font-weight:900; border-radius:6px; padding:1px 6px; background:var(--cream-3); color:var(--brown-soft); }
+.al-main .l-amt{ font-weight:900; font-size:12.5px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.al-main .in{ color:var(--mint-deep); }
+.al-main .out{ color:var(--red-deep); }
+.al-actions{ display:flex; gap:6px; justify-content:flex-end; margin-top:6px; }
+
+/* 모임소개 편집 */
+.about-form{ display:grid; gap:4px; }
+.about-form .admin-section h3{ font-size:13px; }
+.about-actions{ display:grid; gap:8px; margin-top:14px; }
+
+/* 확인 모달 */
+.confirm-card{ text-align:center; max-width:330px; }
+.confirm-emoji{ font-size:38px; line-height:1; margin-bottom:6px; }
+.confirm-card h2{ font-size:17px; }
+.confirm-card p{ font-size:12.5px; font-weight:600; color:var(--brown-soft); margin-top:6px; }
+.confirm-actions{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }

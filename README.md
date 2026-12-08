@@ -20,8 +20,16 @@
 | 봉사안내 | 다가오는 보호소 봉사 카드(모집 현황·준비물·카풀) + 참여 신청/취소 | 신청은 로그인 후 |
 | 추억앨범 | 지난 활동 카드 + 카테고리 필터 (R2에 올린 활동 사진 표시) | 누구나 |
 | 펫티켓 퀴즈 | 모동숲 주민 대화창 스타일 5문제 → 크루 성향 결과 카드(PNG 저장) | 누구나 |
-| 대원 수첩 | 여권(크루 선택·PNG 저장), 119 마일리지 도장판, 투명 회비 통장, 다음 출동 신청 | 로그인 후 |
-| 대표 패널 | 출석 도장(+1회·+4시간), 일정 등록, 회비·물품 정산, 추억앨범+사진 추가 | 대표만 |
+| 로그인/회원가입 | 로그인 탭(체험 계정·이름+PIN)과 회원가입 탭(이름·PIN·크루·한 줄 소개) | 누구나 |
+| 대원 수첩 | 여권·도장판·회비 통장·신청 + 상단/여권의 로그아웃 버튼 | 로그인 후 |
+| 관리자 모드 | 5개 서브탭 — 👥 계정 관리(가입 승인 포함) · 📅 봉사 관리 · 💰 회비·정산 · 📸 앨범 관리 · 📝 모임소개 | 대표만 |
+
+### 회원가입 · 승인 흐름
+
+1. 로그인 모달 → **회원가입** 탭에서 이름·PIN 4자리·크루·한 줄 소개를 넣고 신청합니다.
+2. 새 계정은 `status = 'pending'`으로 저장되고, 그 상태로 로그인하면 **403 `{error:'pending', message:'대표 승인 대기 중이야!'}`** 로 막힙니다.
+3. 대표가 관리자 모드 → 👥 계정 관리 → **⏳ 가입 승인 대기** 카드에서 `승인`(status=active) 또는 `거절`(삭제)을 누릅니다.
+4. 승인된 계정만 로그인할 수 있고, 공개/일반 대원 화면의 대원 목록에는 `active` 대원만 보입니다(대기·거절 계정은 관리자에게만 보임).
 
 ### 체험 계정
 
@@ -40,7 +48,8 @@ assets/         마스코트·크루 5종·파비콘
 worker/
   src/index.js  Cloudflare Worker (API 전체)
   schema.sql    D1 테이블 정의
-  seed.sql      초기 시드 (대원·일정·회비·앨범)
+  seed.sql      초기 시드 (대원·일정·회비·앨범·모임소개)
+  migrations/   이미 만든 D1에 적용하는 변경 SQL
   wrangler.toml Worker 배포 설정
 ```
 
@@ -50,16 +59,31 @@ worker/
 
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/public` | 누구나 | 일정·앨범·요약(잔액·대원 수·다음 일정) |
-| POST | `/api/login` | 누구나 | 이름+PIN → 토큰 + 대시보드 데이터 전체 |
+| GET | `/api/public` | 누구나 | 일정·앨범·요약(잔액·대원 수·다음 일정)·모임소개 문구(`about`) |
+| POST | `/api/signup` | 누구나 | 가입 신청 `{name,pin,crew,memo}` → `status='pending'` (이름 중복 409) |
+| POST | `/api/login` | 누구나 | 이름+PIN → 토큰 + 대시보드 데이터 전체 (pending이면 403 `error:'pending'`) |
 | GET | `/api/session` | 대원 | 토큰으로 내 정보·전체 데이터 다시 받기 |
 | POST | `/api/logout` | 대원 | 토큰 폐기 |
 | POST | `/api/member/character` | 대원 | 크루 변경 `{crew}` |
 | POST | `/api/schedule/apply` | 대원 | 봉사 신청/취소 토글 `{scheduleId}` |
-| POST | `/api/admin/attendance` | 대표 | 출석 도장 `{memberId}` → 참여 +1, 시간 +4 |
-| POST | `/api/admin/schedule` | 대표 | 일정 추가 `{date,time,title,place,capacity}` |
+| POST | `/api/admin/attendance` | 대표 | 출석 보정 `{memberId, delta}` → `delta=1`이면 +1회·+4시간, `-1`이면 −1회·−4시간 |
+| GET | `/api/admin/members` | 대표 | 전체 대원(대기 포함) 목록 `{members, summary, me, pendingCount}` |
+| POST | `/api/admin/members` | 대표 | 대원 추가 `{name,pin,role,crew,admin,joins,hours,memo,status}` |
+| PATCH/PUT | `/api/admin/members/:id` | 대표 | 대원 수정/승인 `{name,role,crew,admin,joins,hours,pin,status,memo}` (마지막 관리자 해제 불가) |
+| DELETE | `/api/admin/members/:id` | 대표 | 대원 삭제(신청·세션 정리, 마지막 관리자 삭제 불가) |
+| GET | `/api/admin/schedules` | 대표 | 일정 + 일정별 신청자 명단(`signups`) |
+| POST | `/api/admin/schedules` | 대표 | 일정 추가 `{date,time,title,place,capacity,base,deadline,items,carpool,note}` |
+| PATCH/PUT | `/api/admin/schedules/:id` | 대표 | 일정 수정(정원을 신청 인원보다 작게 줄이면 409) |
+| DELETE | `/api/admin/schedules/:id` | 대표 | 일정 삭제(신청 정리) |
+| POST | `/api/admin/schedules/:id/signups` | 대표 | 대원 수동 신청 `{memberId}` (중복·정원 초과 409) |
+| DELETE | `/api/admin/schedules/:id/signups/:memberId` | 대표 | 신청 제외 |
 | POST | `/api/admin/ledger` | 대표 | 정산 추가 `{date,title,amount,kind}` |
-| POST | `/api/admin/archive` | 대표 | 앨범 추가 `{date,title,category,crew,people,summary,photoKey}` |
+| PATCH/DELETE | `/api/admin/ledger/:id` | 대표 | 정산 수정·삭제 |
+| POST | `/api/admin/archives` | 대표 | 앨범 추가 `{date,title,category,crew,people,summary,photoKey}` |
+| PATCH/PUT | `/api/admin/archives/:id` | 대표 | 앨범 수정(사진 교체 시 이전 R2 객체 정리) |
+| DELETE | `/api/admin/archives/:id` | 대표 | 앨범 삭제(R2 사진도 삭제) |
+| GET | `/api/admin/about` | 대표 | 저장된 모임소개 문구 |
+| PUT | `/api/admin/about` | 대표 | 모임소개 문구 저장 `{about:{heroTitle,...}}` → `/api/public` 즉시 반영 |
 | POST | `/api/upload` | 대표 | R2 업로드(multipart `file`, 8MB 이하 이미지) → `{key,url}` |
 | GET | `/api/media/<key>` | 누구나 | R2 이미지 스트리밍 |
 | GET | `/api/health` | 누구나 | 상태 확인 |
@@ -86,6 +110,12 @@ export CLOUDFLARE_ACCOUNT_ID=...
 npx wrangler deploy
 ```
 
+이미 운영 중인 D1에 관리자 모드·가입 승인·모임소개 컬럼을 더할 때:
+
+```bash
+npx wrangler d1 execute animal119-db --remote --file=./migrations/0002-admin-about-signup.sql
+```
+
 DB를 처음부터 다시 넣을 때:
 
 ```bash
@@ -101,6 +131,8 @@ API 주소가 바뀌면 `app.js` 맨 위 `API_BASE` 한 줄만 고치면 됩니�
 2. 로그인하면 토큰을 `localStorage`(`animal119:token`)에 두고 새로고침해도 `GET /api/session`으로 이어집니다.
 3. 신청·크루 변경·출석·일정·정산·앨범은 모두 API를 거쳐 D1에 저장되고, 사진은 R2에 올라갑니다.
 4. 서버에 닿지 않으면 화면이 비지 않도록 예시 데이터로 보여 주고 안내 토스트를 띄웁니다.
+5. 모임소개·히어로·푸터 문구는 `site_settings`(키-값)에서 옵니다. 저장된 값이 없으면 `app.js`의 `ABOUT_FALLBACK`과 Worker의 `ABOUT_DEFAULTS` 기본 문구를 씁니다.
+6. 관리자 모드의 모든 `/api/admin/*` 요청은 `is_admin = 1`인 세션만 통과하고, 일반 대원 토큰은 403입니다.
 
 ## 참고
 

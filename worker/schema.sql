@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS members (
   joins     INTEGER NOT NULL DEFAULT 0,
   hours     INTEGER NOT NULL DEFAULT 0,
   joined    TEXT NOT NULL,
+  status    TEXT NOT NULL DEFAULT 'active',
+  memo      TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -55,6 +57,13 @@ CREATE TABLE IF NOT EXISTS archives (
   summary   TEXT,
   photo_key TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 모임소개·히어로·푸터 문구처럼 대표가 직접 고치는 문구 (키-값)
+CREATE TABLE IF NOT EXISTS site_settings (
+  key        TEXT PRIMARY KEY,
+  value      TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE TABLE IF NOT EXISTS sessions (

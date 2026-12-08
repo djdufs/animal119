@@ -31,6 +31,7 @@
     </a>
     <div class="topbar-actions">
       <span class="online-dot" title="마을 운영 중"><i></i>운영 중</span>
+      <button class="btn btn-ghost btn-sm btn-logout" id="logoutButton" type="button" data-action="logout" hidden>로그아웃</button>
       <button class="btn btn-yellow btn-login" id="loginButton" type="button" data-action="open-login">대원 로그인</button>
     </div>
   </div>
@@ -41,9 +42,9 @@
   <section class="hero" id="home">
     <div class="hero-inner">
       <div class="hero-copy">
-        <p class="kicker"><span>청년 자원봉사</span> · <span>반려문화</span></p>
-        <h1>어서 와,<br><em>animal 119</em> 마을에!</h1>
-        <p class="hero-desc">보호소 청소도, 산책도, 펫티켓 캠페인도.<br>마음을 쓰는 청년들이 모여 만든 작은 마을이야.</p>
+        <p class="kicker" id="heroKicker"><span>청년 자원봉사</span> · <span>반려문화</span></p>
+        <h1 id="heroTitle">어서 와,<br><em>animal 119</em> 마을에!</h1>
+        <p class="hero-desc" id="heroDesc">보호소 청소도, 산책도, 펫티켓 캠페인도.<br>마음을 쓰는 청년들이 모여 만든 작은 마을이야.</p>
         <div class="hero-cta">
           <button class="btn btn-red" type="button" data-view="quiz">펫티켓 퀴즈 시작</button>
           <button class="btn btn-ghost" type="button" data-view="volunteer">다음 봉사 보기</button>
@@ -120,9 +121,9 @@
       <div class="card intro-lead">
         <div class="intro-lead-text">
           <span class="tag tag-red">since 2024</span>
-          <h3>동물을 좋아하는 마음으로<br>동네를 조금 더 다정하게</h3>
-          <p><strong>animal 119</strong>는 청년 자원봉사·반려문화 모임이야. 한 달에 두 번, 인천 지역 보호소를 찾아 청소와 산책을 돕고, 길에서 만난 반려인과 반려동물이 서로 편안한 마을을 만들기 위해 펫티켓 캠페인을 열어.</p>
-          <p>대원은 20~30대 청년 18명. 각자 본업이 있지만 주말마다 119처럼 달려가는 게 우리 방식이야.</p>
+          <h3 id="introTitle">동물을 좋아하는 마음으로<br>동네를 조금 더 다정하게</h3>
+          <p id="introBody1"><strong>animal 119</strong>는 청년 자원봉사·반려문화 모임이야. 한 달에 두 번, 인천 지역 보호소를 찾아 청소와 산책을 돕고, 길에서 만난 반려인과 반려동물이 서로 편안한 마을을 만들기 위해 펫티켓 캠페인을 열어.</p>
+          <p id="introBody2">대원은 20~30대 청년 18명. 각자 본업이 있지만 주말마다 119처럼 달려가는 게 우리 방식이야.</p>
         </div>
         <img class="intro-mascot" src="assets/mascot-logo.png" alt="animal 119 마스코트">
       </div>
@@ -130,18 +131,18 @@
       <div class="grid-3">
         <article class="card mini-card">
           <span class="mini-icon">🧹</span>
-          <h3>보호소 봉사</h3>
-          <p>견사 청소, 물그릇 세척, 아이들 산책까지. 손이 필요한 곳에 손을 보태.</p>
+          <h3 id="aboutAct1Title">보호소 봉사</h3>
+          <p id="aboutAct1Desc">견사 청소, 물그릇 세척, 아이들 산책까지. 손이 필요한 곳에 손을 보태.</p>
         </article>
         <article class="card mini-card">
           <span class="mini-icon">🐕</span>
-          <h3>반려문화 캠페인</h3>
-          <p>목줄·배변봉투·펫티켓 안내. 서로의 산책이 편안해지도록 알려.</p>
+          <h3 id="aboutAct2Title">반려문화 캠페인</h3>
+          <p id="aboutAct2Desc">목줄·배변봉투·펫티켓 안내. 서로의 산책이 편안해지도록 알려.</p>
         </article>
         <article class="card mini-card">
           <span class="mini-icon">🤝</span>
-          <h3>후원·나눔 연결</h3>
-          <p>사료와 담요 후원을 보호소에 투명하게 전달하고 정산을 공개해.</p>
+          <h3 id="aboutAct3Title">후원·나눔 연결</h3>
+          <p id="aboutAct3Desc">사료와 담요 후원을 보호소에 투명하게 전달하고 정산을 공개해.</p>
         </article>
       </div>
 
@@ -157,13 +158,13 @@
       <div class="grid-2">
         <div class="card contact-card">
           <div class="card-head"><h2>새로 오고 싶다면</h2></div>
-          <p>반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.</p>
+          <p id="aboutJoinNote">반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.</p>
           <ul class="contact-list">
-            <li><span class="ci">📷</span><a href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">인스타그램 @ani_mal119</a></li>
-            <li><span class="ci">✉️</span><span>animal119.crew@gmail.com</span></li>
-            <li><span class="ci">🕒</span><span>매달 첫째·셋째 일요일 봉사 · 신입 문의 상시</span></li>
+            <li><span class="ci">📷</span><a id="aboutInstagram" href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">인스타그램 @ani_mal119</a></li>
+            <li><span class="ci">✉️</span><span id="aboutEmail">animal119.crew@gmail.com</span></li>
+            <li><span class="ci">🕒</span><span id="aboutHours">매달 첫째·셋째 일요일 봉사 · 신입 문의 상시</span></li>
           </ul>
-          <a class="btn btn-red btn-block" href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">인스타그램으로 문의하기</a>
+          <a class="btn btn-red btn-block" id="aboutInstagramCta" href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">인스타그램으로 문의하기</a>
         </div>
         <div class="card crew-card">
           <div class="card-head"><h2>우리 마을 크루</h2><span class="tag tag-purple">5종</span></div>
@@ -183,7 +184,7 @@
       </div>
       <div class="card notice-strip">
         <span class="ci">📢</span>
-        <p>신청은 <strong>봉사 3일 전</strong>까지! 정원이 차면 대기 명단으로 넘어가.</p>
+        <p id="aboutNotice">신청은 <strong>봉사 3일 전</strong>까지! 정원이 차면 대기 명단으로 넘어가.</p>
       </div>
       <div class="schedule-list" id="scheduleList"></div>
       <div class="card tip-card">
@@ -256,44 +257,114 @@
 <footer class="site-footer">
   <img src="assets/mascot-logo.png" alt="" width="40" height="40">
   <p><strong>animal 119</strong> · 청년 자원봉사 &amp; 반려문화 모임</p>
-  <p class="foot-sub">인천 마전동 · <a href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">@ani_mal119</a> · 대표 권영진</p>
+  <p class="foot-sub"><span id="aboutFooterPlace">인천 마전동</span> · <a href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">@ani_mal119</a> · <span id="aboutFooterLead">대표 권영진</span></p>
   <p class="foot-copy">© 2026 animal 119. 마을은 언제나 열려 있어.</p>
 </footer>
 
-<!-- ============ LOGIN MODAL ============ -->
+<!-- ============ LOGIN / SIGNUP MODAL ============ -->
 <div class="modal" id="loginModal" hidden>
   <div class="modal-backdrop" data-action="close-login"></div>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
     <button class="modal-close" type="button" data-action="close-login" aria-label="닫기">✕</button>
     <div class="modal-head">
       <img src="assets/mascot-logo.png" alt="" width="56" height="56">
-      <h2 id="loginTitle">대원 로그인</h2>
-      <p>대원 여권에 도장을 찍으러 왔구나!</p>
+      <h2 id="loginTitle">대원 여권</h2>
+      <p id="loginSub">대원 여권에 도장을 찍으러 왔구나!</p>
     </div>
-    <div class="demo-buttons">
-      <button class="btn btn-cream btn-block" type="button" data-demo="kim">
-        <span class="demo-avatar"><img src="assets/crew-bichon.png" alt="" width="34" height="34"></span>
-        <span class="demo-text"><strong>김민수</strong><small>일반 대원 · PIN 1111</small></span>
-      </button>
-      <button class="btn btn-cream btn-block" type="button" data-demo="kwon">
-        <span class="demo-avatar"><img src="assets/crew-calico.png" alt="" width="34" height="34"></span>
-        <span class="demo-text"><strong>권영진</strong><small>대표 · PIN 0329</small></span>
-      </button>
+    <div class="auth-tabs" role="tablist" aria-label="로그인 또는 회원가입">
+      <button class="auth-tab is-active" type="button" data-auth-tab="login" role="tab" aria-selected="true">로그인</button>
+      <button class="auth-tab" type="button" data-auth-tab="signup" role="tab" aria-selected="false">회원가입</button>
     </div>
-    <div class="divider"><span>직접 입력</span></div>
-    <form class="login-form" id="loginForm" novalidate>
-      <label class="field">
-        <span>이름</span>
-        <input type="text" id="loginName" name="name" autocomplete="username" placeholder="예: 김민수" required>
-      </label>
-      <label class="field">
-        <span>PIN 4자리</span>
-        <input type="password" id="loginPin" name="pin" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••" required>
-      </label>
-      <p class="form-error" id="loginError" role="alert" hidden></p>
-      <button class="btn btn-red btn-block" type="submit">여권 열기</button>
+
+    <div id="authLoginPane">
+      <div class="demo-buttons">
+        <button class="btn btn-cream btn-block" type="button" data-demo="kim">
+          <span class="demo-avatar"><img src="assets/crew-bichon.png" alt="" width="34" height="34"></span>
+          <span class="demo-text"><strong>김민수</strong><small>일반 대원 · PIN 1111</small></span>
+        </button>
+        <button class="btn btn-cream btn-block" type="button" data-demo="kwon">
+          <span class="demo-avatar"><img src="assets/crew-calico.png" alt="" width="34" height="34"></span>
+          <span class="demo-text"><strong>권영진</strong><small>대표 · PIN 0329</small></span>
+        </button>
+      </div>
+      <div class="divider"><span>직접 입력</span></div>
+      <form class="login-form" id="loginForm" novalidate>
+        <label class="field">
+          <span>이름</span>
+          <input type="text" id="loginName" name="name" autocomplete="username" placeholder="예: 김민수" required>
+        </label>
+        <label class="field">
+          <span>PIN 4자리</span>
+          <input type="password" id="loginPin" name="pin" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••" required>
+        </label>
+        <p class="form-error" id="loginError" role="alert" hidden></p>
+        <button class="btn btn-red btn-block" type="submit">여권 열기</button>
+      </form>
+      <p class="modal-foot">체험용 계정이야. 실제 대원 계정은 운영진에게 문의해 줘.</p>
+    </div>
+
+    <div id="authSignupPane" hidden>
+      <form class="login-form" id="signupForm" novalidate>
+        <label class="field">
+          <span>이름</span>
+          <input type="text" id="signupName" name="name" autocomplete="nickname" placeholder="예: 홍길동" maxlength="20" required>
+        </label>
+        <label class="field">
+          <span>PIN 4자리</span>
+          <input type="password" id="signupPin" name="pin" inputmode="numeric" maxlength="4" autocomplete="new-password" placeholder="••••" required>
+        </label>
+        <label class="field">
+          <span>크루 캐릭터 (나중에 바꿀 수 있어)</span>
+          <select id="signupCrew" name="crew">
+            <option value="chick">병아리 · 삐약</option>
+            <option value="bichon">비숑 · 몽글</option>
+            <option value="firefighter">소방견 · 불끈</option>
+            <option value="hamster">햄스터 · 호드득</option>
+            <option value="calico">삼색고양이 · 나비</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>한 줄 소개 (선택)</span>
+          <input type="text" id="signupMemo" name="memo" placeholder="예: 견사 청소 자신 있어요!" maxlength="80">
+        </label>
+        <p class="form-error" id="signupError" role="alert" hidden></p>
+        <button class="btn btn-red btn-block" type="submit">가입 신청</button>
+      </form>
+      <p class="modal-foot">가입 신청 후 <strong>대표 승인</strong>을 받으면 로그인할 수 있어.</p>
+    </div>
+
+    <div class="auth-notice" id="authNotice" hidden></div>
+  </div>
+</div>
+
+<!-- ============ ADMIN FORM MODAL ============ -->
+<div class="modal" id="formModal" hidden>
+  <div class="modal-backdrop" data-action="close-form"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="formModalTitle">
+    <button class="modal-close" type="button" data-action="close-form" aria-label="닫기">✕</button>
+    <div class="modal-head">
+      <h2 id="formModalTitle">대원 정보</h2>
+      <p id="formModalSub"></p>
+    </div>
+    <form class="admin-form" id="entityForm" novalidate>
+      <div id="entityFields"></div>
+      <p class="form-error" id="entityError" role="alert" hidden></p>
+      <button class="btn btn-red btn-block" type="submit" id="entitySubmit">저장</button>
     </form>
-    <p class="modal-foot">체험용 계정이야. 실제 대원 계정은 운영진에게 문의해 줘.</p>
+  </div>
+</div>
+
+<!-- ============ CONFIRM MODAL ============ -->
+<div class="modal" id="confirmModal" hidden>
+  <div class="modal-backdrop" data-action="close-confirm"></div>
+  <div class="modal-card confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="confirm-emoji" id="confirmEmoji" aria-hidden="true">🗑️</div>
+    <h2 id="confirmTitle">정말 할까?</h2>
+    <p id="confirmText"></p>
+    <div class="confirm-actions">
+      <button class="btn btn-ghost" type="button" data-action="close-confirm">취소</button>
+      <button class="btn btn-red" type="button" id="confirmOk">삭제</button>
+    </div>
   </div>
 </div>
 
