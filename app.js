@@ -1239,17 +1239,7 @@
         '<span class="ci">📢</span>' +
         '<p>' + esc(a.notice) + '</p>' +
       '</div>' +
-      '<div class="schedule-list" id="memberScheduleList"></div>' +
-      '<div class="card tip-card">' +
-        '<div class="card-head"><h2>처음 가는 대원을 위한 준비물</h2><span class="tag tag-mint">체크</span></div>' +
-        '<ul class="checklist">' +
-          '<li>긴팔·긴바지 (털 묻어도 괜찮은 옷)</li>' +
-          '<li>미끄러지지 않는 운동화</li>' +
-          '<li>개인 물병과 간단한 간식</li>' +
-          '<li>손소독제 · 마스크 (선택)</li>' +
-          '<li>아이들에게 줄 간식은 <strong>보호소 규정상 반입 금지</strong></li>' +
-        '</ul>' +
-      '</div>';
+      '<div class="schedule-list" id="memberScheduleList"></div>';
   }
 
   function renderDashboard() {
