@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS archives (
   people    INTEGER DEFAULT 0,
   summary   TEXT,
   photo_key TEXT,
+  photo_keys TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

@@ -15,7 +15,7 @@ const CORS = {
 
 const CREWS = ['chick', 'bichon', 'firefighter', 'hamster', 'calico'];
 const KINDS = ['회비', '후원', '지출', '물품'];
-const CATEGORIES = ['보호소 봉사', '산책', '캠페인', '후원', '기타'];
+const CATEGORIES = ['보호소 봉사', '산책', '캠페인', '교육', '후원', '기타'];
 const STATUSES = ['pending', 'active', 'rejected'];
 
 /* 아이디·비밀번호 규칙 (프론트 안내 문구와 반드시 같게 유지) */
@@ -139,11 +139,36 @@ function mapLedger(row) {
   return { id: row.id, date: row.date, title: row.title, amount: row.amount, kind: row.kind };
 }
 function mapArchive(row) {
+  const keys = archiveKeysOf(row);
   return {
     id: row.id, date: row.date, title: row.title, category: row.category,
-    crew: row.crew, people: row.people, summary: row.summary, photoKey: row.photo_key || null,
+    crew: row.crew, people: row.people, summary: row.summary,
+    photoKey: keys[0] || null,
+    photoKeys: keys,
+    photos: keys.map((k) => '/api/media/' + k),
   };
 }
+/* 앨범 사진 키 목록: 새 photo_keys(JSON 배열) 우선, 없으면 옛 photo_key 한 장 */
+function archiveKeysOf(row) {
+  if (!row) return [];
+  let keys = [];
+  try { keys = JSON.parse(row.photo_keys || '[]'); } catch (e) { keys = []; }
+  if (!Array.isArray(keys)) keys = [];
+  keys = keys.map((k) => String(k == null ? '' : k).trim()).filter(Boolean);
+  if (!keys.length && row.photo_key) keys = [row.photo_key];
+  return keys;
+}
+/* 요청 본문에서 사진 키 배열 추출(photoKeys / photos / photoKey 모두 허용) */
+function archiveKeysFromBody(body) {
+  if (!body) return [];
+  let raw = null;
+  if (Array.isArray(body.photoKeys)) raw = body.photoKeys;
+  else if (Array.isArray(body.photos)) raw = body.photos;
+  else if (body.photoKey) raw = [body.photoKey];
+  if (!raw) return [];
+  return raw.map((v) => mediaKeyOf(v)).filter(Boolean);
+}
+const MAX_ARCHIVE_PHOTOS = 10;
 function mapSignup(row) {
   return {
     memberId: row.member_id,
@@ -843,15 +868,17 @@ async function handleAdminArchiveCreate(request, env) {
   const title = str(body.title, 100);
   if (!isDate(date) || !title) return fail('날짜와 제목을 입력해 주세요.', 422);
   const id = newId('a');
+  const keys = archiveKeysFromBody(body);
+  if (keys.length > MAX_ARCHIVE_PHOTOS) return fail(`사진은 최대 ${MAX_ARCHIVE_PHOTOS}장까지 올릴 수 있어요.`, 400);
   await env.DB.prepare(
-    `INSERT INTO archives (id, date, title, category, crew, people, summary, photo_key)
-     VALUES (?1,?2,?3,?4,?5,?6,?7,?8)`
+    `INSERT INTO archives (id, date, title, category, crew, people, summary, photo_key, photo_keys)
+     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)`
   ).bind(
     id, date, title,
     CATEGORIES.includes(body.category) ? body.category : (str(body.category, 30) || '보호소 봉사'),
     CREWS.includes(body.crew) ? body.crew : 'firefighter',
     clampInt(body.people, 0, 0, 500), str(body.summary, 400),
-    body.photoKey ? str(body.photoKey, 300) : null
+    keys[0] || null, JSON.stringify(keys)
   ).run();
   const archives = await loadArchives(env);
   return json({ ok: true, id, archives });
@@ -885,15 +912,21 @@ async function handleAdminArchiveUpdate(request, env, archiveId) {
   }
   if (has('people')) { sets.push('people = ?'); values.push(clampInt(body.people, target.people, 0, 500)); }
   if (has('summary')) { sets.push('summary = ?'); values.push(str(body.summary, 400)); }
-  if (has('photoKey')) { sets.push('photo_key = ?'); values.push(body.photoKey ? str(body.photoKey, 300) : null); }
+
+  let removedKeys = [];
+  if (has('photoKeys') || has('photos') || has('photoKey')) {
+    const keys = archiveKeysFromBody(body);
+    if (keys.length > MAX_ARCHIVE_PHOTOS) return fail(`사진은 최대 ${MAX_ARCHIVE_PHOTOS}장까지 올릴 수 있어요.`, 400);
+    sets.push('photo_key = ?'); values.push(keys[0] || null);
+    sets.push('photo_keys = ?'); values.push(JSON.stringify(keys));
+    removedKeys = archiveKeysOf(target).filter((k) => keys.indexOf(k) === -1);
+  }
 
   if (!sets.length) return fail('바꿀 내용이 없어요.', 422);
   await env.DB.prepare(`UPDATE archives SET ${sets.join(', ')} WHERE id = ?`).bind(...values, archiveId).run();
 
-  // 사진을 바꾸거나 지우면 예전 R2 객체를 정리한다.
-  if (has('photoKey') && target.photo_key && target.photo_key !== body.photoKey) {
-    await deleteMediaObject(env, target.photo_key);
-  }
+  // 빼거나 바꾼 사진은 R2에서도 정리한다.
+  for (const key of removedKeys) await deleteMediaObject(env, key);
 
   const archives = await loadArchives(env);
   return json({ ok: true, archive: archives.find((a) => a.id === archiveId) || null, archives });
@@ -904,8 +937,9 @@ async function handleAdminArchiveDelete(request, env, archiveId) {
   if (guard.error) return guard.error;
   const target = await env.DB.prepare('SELECT * FROM archives WHERE id = ?1').bind(archiveId).first();
   if (!target) return fail('앨범을 찾을 수 없어요.', 404);
+  const oldKeys = archiveKeysOf(target);
   await env.DB.prepare('DELETE FROM archives WHERE id = ?1').bind(archiveId).run();
-  if (target.photo_key) await deleteMediaObject(env, target.photo_key);
+  for (const key of oldKeys) await deleteMediaObject(env, key);
   const archives = await loadArchives(env);
   return json({ ok: true, deleted: archiveId, archives });
 }

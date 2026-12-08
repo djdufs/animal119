@@ -350,6 +350,22 @@
   </div>
 </div>
 
+<!-- ============ 앨범 사진 갤러리(라이트박스) ============ -->
+<div class="modal lightbox" id="photoModal" hidden>
+  <div class="modal-backdrop" data-action="close-photo"></div>
+  <div class="modal-card lightbox-card" role="dialog" aria-modal="true" aria-labelledby="photoTitle">
+    <button class="modal-close" type="button" data-action="close-photo" aria-label="닫기">✕</button>
+    <h2 id="photoTitle" class="lb-title">추억앨범</h2>
+    <div class="lb-stage">
+      <button class="lb-nav prev" type="button" data-action="photo-prev" aria-label="이전 사진" hidden>‹</button>
+      <img id="photoImg" src="" alt="활동 사진">
+      <button class="lb-nav next" type="button" data-action="photo-next" aria-label="다음 사진" hidden>›</button>
+    </div>
+    <p class="lb-count" id="photoCounter">1 / 1장</p>
+    <div class="lb-thumbs" id="photoThumbRow"></div>
+  </div>
+</div>
+
 <!-- ============ ADMIN FORM MODAL ============ -->
 <div class="modal" id="formModal" hidden>
   <div class="modal-backdrop" data-action="close-form"></div>

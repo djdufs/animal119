@@ -658,6 +658,14 @@
 
   /* ----------------------------- 렌더: 앨범 ----------------------------- */
   var archiveFilter = '전체';
+  var MAX_ARCHIVE_PHOTOS = 10;
+
+  function photoKeysOf(a) {
+    if (!a) return [];
+    if (Array.isArray(a.photoKeys) && a.photoKeys.length) return a.photoKeys.filter(Boolean);
+    return a.photoKey ? [a.photoKey] : [];
+  }
+  function photoSrc(key) { return API_BASE + '/api/media/' + encodeURIComponent(key); }
   function renderFilters() {
     var box = $('#archiveFilters');
     if (!box) return;
@@ -683,19 +691,23 @@
     }
     $('#archiveGrid').innerHTML = list.map(function (a) {
       var c = crewOf(a.crew);
-      var photo = a.photoKey
-        ? '<img class="photo" src="' + API_BASE + '/api/media/' + encodeURIComponent(a.photoKey) + '" alt="' + esc(a.title) + ' 활동 사진" loading="lazy">'
+      var keys = photoKeysOf(a);
+      var first = keys[0];
+      var photo = first
+        ? '<img class="photo" src="' + photoSrc(first) + '" alt="' + esc(a.title) + ' 활동 사진" loading="lazy">'
         : '<img src="' + c.img + '" alt="" loading="lazy">';
-      return '<article class="card archive-card">' +
-        '<div class="archive-thumb' + (a.photoKey ? ' has-photo' : '') + '" style="background:' + c.tint + '">' +
+      return '<article class="card archive-card" data-archive-open="' + a.id + '" role="button" tabindex="0" aria-label="' + esc(a.title) + ' 사진 보기">' +
+        '<div class="archive-thumb' + (first ? ' has-photo' : '') + '" style="background:' + c.tint + '">' +
           '<span class="thumb-tag tag tag-soft">' + esc(a.category) + '</span>' +
+          (keys.length > 1 ? '<span class="photo-badge">📷 ' + keys.length + '장</span>' : '') +
           photo +
         '</div>' +
         '<div class="archive-body">' +
           '<h3>' + esc(a.title) + '</h3>' +
           '<p class="a-date">' + longDate(a.date) + ' · ' + dateLabel(a.date) + '</p>' +
           '<p>' + esc(a.summary) + '</p>' +
-          '<div class="archive-meta"><span>👥 대원 ' + a.people + '명</span><span>🐾 ' + esc(c.name) + ' 크루</span></div>' +
+          '<div class="archive-meta"><span>👥 대원 ' + a.people + '명</span>' +
+            (keys.length > 1 ? '<span>📷 사진 ' + keys.length + '장</span>' : '') + '</div>' +
         '</div>' +
       '</article>';
     }).join('');
@@ -1319,7 +1331,7 @@
     { value: 'pending', label: '승인 대기' },
     { value: 'rejected', label: '거절됨' }
   ];
-  var CATEGORY_OPTIONS = ['보호소 봉사', '산책', '캠페인', '후원', '기타'];
+  var CATEGORY_OPTIONS = ['보호소 봉사', '산책', '캠페인', '교육', '후원', '기타'];
   var KIND_OPTIONS = ['회비', '후원', '지출', '물품'];
 
   var adminState = { tab: 'members', openSignups: null, openMember: null, loadingSchedules: false };
@@ -1543,14 +1555,15 @@
       '<button class="btn btn-red btn-sm" type="button" data-admin-add="archive">+ 새 앨범</button>' +
     '</div>' +
     '<div class="admin-list">' + list.map(function (a) {
-      var photo = a.photoKey
-        ? '<img class="ai-thumb" src="' + API_BASE + '/api/media/' + encodeURIComponent(a.photoKey) + '" alt="">'
-        : '<img class="ai-thumb" src="' + crewImg(a.crew) + '" alt="">';
+      var keys = photoKeysOf(a);
+      var photo = keys.length
+        ? '<img class="ai-thumb" src="' + photoSrc(keys[0]) + '" alt="">'
+        : '<img class="ai-thumb" src="assets/mascot-logo.png" alt="">';
       return '<div class="admin-item">' +
         '<div class="ai-top">' + photo +
           '<div class="ai-info">' +
             '<div class="m-name">' + esc(a.title) + '</div>' +
-            '<div class="m-meta">' + longDate(a.date) + ' · ' + esc(a.category) + ' · 대원 ' + a.people + '명</div>' +
+            '<div class="m-meta">' + longDate(a.date) + ' · ' + esc(a.category) + ' · 대원 ' + a.people + '명 · 사진 ' + keys.length + '장</div>' +
             '<div class="m-memo">' + esc(a.summary || '') + '</div>' +
           '</div>' +
         '</div>' +
@@ -1706,7 +1719,7 @@
     formHandler = opts.onSubmit || null;
     $('#formModalTitle').textContent = opts.title || '입력';
     $('#formModalSub').textContent = opts.sub || '';
-    $('#entityFields').innerHTML = (opts.fields || []).map(fieldHtml).join('');
+    $('#entityFields').innerHTML = (opts.fields || []).map(fieldHtml).join('') + (opts.extraHtml || '');
     $('#entityError').hidden = true;
     $('#entityError').textContent = '';
     $('#entitySubmit').textContent = opts.submitLabel || '저장';
@@ -1715,6 +1728,7 @@
     setTimeout(function () {
       var first = $('#entityFields input, #entityFields select, #entityFields textarea');
       if (first) first.focus();
+      if (typeof opts.onReady === 'function') opts.onReady();
     }, 40);
   }
 
@@ -1856,6 +1870,39 @@
   function openArchiveForm(item) {
     var editing = !!item;
     var a = item || {};
+    var picked = { existing: photoKeysOf(a).slice(), added: [] };
+
+    function total() { return picked.existing.length + picked.added.length; }
+
+    function renderPicker() {
+      var box = $('#photoThumbs');
+      if (!box) return;
+      var html = picked.existing.map(function (key, i) {
+        return '<figure class="photo-thumb"><img src="' + photoSrc(key) + '" alt="">' +
+          '<button type="button" class="photo-del" data-photo-del="e:' + i + '" aria-label="사진 빼기">×</button></figure>';
+      }).concat(picked.added.map(function (file, i) {
+        return '<figure class="photo-thumb"><img src="' + URL.createObjectURL(file) + '" alt="">' +
+          '<button type="button" class="photo-del" data-photo-del="a:' + i + '" aria-label="사진 빼기">×</button></figure>';
+      }));
+      box.innerHTML = html.join('');
+      var cnt = $('#photoCount');
+      if (cnt) { cnt.textContent = total() + ' / ' + MAX_ARCHIVE_PHOTOS + '장'; cnt.classList.toggle('is-full', total() >= MAX_ARCHIVE_PHOTOS); }
+      var add = $('#photoAddBtn');
+      if (add) add.classList.toggle('is-full', total() >= MAX_ARCHIVE_PHOTOS);
+    }
+
+    function pickFiles(files) {
+      var room = MAX_ARCHIVE_PHOTOS - total();
+      if (files.length > room) toast('사진은 최대 ' + MAX_ARCHIVE_PHOTOS + '장까지 올릴 수 있어!');
+      files.slice(0, Math.max(0, room)).forEach(function (f) {
+        if (!/^image\//.test(f.type)) { toast('이미지 파일만 올릴 수 있어.'); return; }
+        picked.added.push(f);
+      });
+      renderPicker();
+    }
+
+    archivePickHelper = { picked: picked, render: renderPicker };
+
     openFormModal({
       title: editing ? '추억앨범 수정' : '새 추억앨범 추가',
       sub: editing ? a.title : '활동 사진과 한 줄 요약을 남겨 봐.',
@@ -1864,20 +1911,34 @@
         { name: 'date', label: '날짜', type: 'date', value: a.date || '' },
         { name: 'category', label: '카테고리', type: 'select', value: a.category || '보호소 봉사', options: CATEGORY_OPTIONS },
         { name: 'title', label: '제목', value: a.title || '', placeholder: '예: 1월 견사 대청소' },
-        { name: 'crew', label: '대표 크루', type: 'select', value: a.crew || 'firefighter', options: CREW_OPTIONS },
         { name: 'people', label: '참여 인원', type: 'number', min: 0, max: 500, value: a.people != null ? a.people : 10 },
-        { name: 'summary', label: '한 줄 요약', type: 'textarea', rows: 3, value: a.summary || '' },
-        { name: 'photo', label: editing ? '활동 사진 교체 (선택 · 8MB 이하)' : '활동 사진 (선택 · 8MB 이하)', type: 'file' }
+        { name: 'summary', label: '한 줄 요약', type: 'textarea', rows: 3, value: a.summary || '' }
       ],
+      extraHtml: '<div class="photo-picker">' +
+        '<div class="photo-picker-head"><span>활동 사진 (최대 ' + MAX_ARCHIVE_PHOTOS + '장)</span><span class="photo-count" id="photoCount">0 / ' + MAX_ARCHIVE_PHOTOS + '장</span></div>' +
+        '<div class="photo-thumbs" id="photoThumbs"></div>' +
+        '<label class="photo-add" id="photoAddBtn"><input type="file" id="archivePhotoInput" accept="image/*" multiple hidden>＋ 사진 추가</label>' +
+        '<small class="field-help">장당 8MB 이하 · 여러 장 한 번에 고를 수 있어</small>' +
+      '</div>',
+      onReady: function () {
+        renderPicker();
+        var input = $('#archivePhotoInput');
+        if (input) {
+          input.addEventListener('change', function () {
+            pickFiles(Array.prototype.slice.call(input.files || []));
+            input.value = '';
+          });
+        }
+      },
       onSubmit: function (data) {
-        var file = data.photo;
-        var step = file ? uploadPhoto(file).then(function (key) { return key; }) : Promise.resolve(null);
-        return step.then(function (key) {
+        var uploads = picked.added.map(function (f) { return uploadPhoto(f); });
+        return Promise.all(uploads).then(function (keys) {
+          var all = picked.existing.concat(keys);
           var payload = {
-            date: data.date, category: data.category, title: data.title, crew: data.crew,
-            people: Number(data.people || 0), summary: data.summary
+            date: data.date, category: data.category, title: data.title,
+            people: Number(data.people || 0), summary: data.summary,
+            photoKeys: all
           };
-          if (key) payload.photoKey = key;
           var path = editing ? '/api/admin/archives/' + encodeURIComponent(a.id) : '/api/admin/archives';
           return api(path, { method: editing ? 'PATCH' : 'POST', body: payload });
         }).then(function (res) {
@@ -1888,6 +1949,49 @@
         });
       }
     });
+  }
+
+  /* 앨범 사진 갤러리(라이트박스) */
+  var photoState = { keys: [], index: 0 };
+  var archivePickHelper = null;
+
+  function openPhotoModal(archiveId, start) {
+    var a = state.archive.filter(function (x) { return x.id === archiveId; })[0];
+    if (!a) return;
+    var keys = photoKeysOf(a);
+    if (!keys.length) { toast('아직 올린 사진이 없어.'); return; }
+    photoState.keys = keys;
+    photoState.index = Math.max(0, Math.min(start || 0, keys.length - 1));
+    $('#photoTitle').textContent = a.title;
+    renderPhotoModal();
+    $('#photoModal').hidden = false;
+  }
+
+  function renderPhotoModal() {
+    var keys = photoState.keys;
+    if (!keys.length) return;
+    $('#photoImg').src = photoSrc(keys[photoState.index]);
+    $('#photoCounter').textContent = (photoState.index + 1) + ' / ' + keys.length + '장';
+    $('#photoThumbRow').innerHTML = keys.map(function (k, i) {
+      return '<button class="lb-thumb' + (i === photoState.index ? ' is-active' : '') + '" type="button" data-photo-goto="' + i + '" aria-label="' + (i + 1) + '번째 사진">' +
+        '<img src="' + photoSrc(k) + '" alt=""></button>';
+    }).join('');
+    var multi = keys.length > 1;
+    $('#photoPrev').hidden = !multi;
+    $('#photoNext').hidden = !multi;
+  }
+
+  function stepPhoto(delta) {
+    var n = photoState.keys.length;
+    if (!n) return;
+    photoState.index = (photoState.index + delta + n) % n;
+    renderPhotoModal();
+  }
+  function closePhotoModal() {
+    var modal = $('#photoModal');
+    if (modal) modal.hidden = true;
+    var img = $('#photoImg');
+    if (img) img.removeAttribute('src');
   }
 
   function openAdd(kind) {
@@ -2179,6 +2283,9 @@
       if (action === 'close-login') { closeLogin(); return; }
       if (action === 'open-legal') { openLegal(actionEl.getAttribute('data-legal')); return; }
       if (action === 'close-legal') { closeLegal(); return; }
+      if (action === 'close-photo') { closePhotoModal(); return; }
+      if (action === 'photo-prev') { stepPhoto(-1); return; }
+      if (action === 'photo-next') { stepPhoto(1); return; }
       if (action === 'logout') { doLogout(); return; }
       if (action === 'close-form') { closeFormModal(); return; }
       if (action === 'close-confirm') { closeConfirm(); return; }
@@ -2207,6 +2314,33 @@
         });
         return;
       }
+    }
+
+    /* ---------- 추억앨범: 사진 갤러리 · 사진 선택 ---------- */
+    var photoDel = e.target.closest('[data-photo-del]');
+    if (photoDel) {
+      var token = photoDel.getAttribute('data-photo-del') || '';
+      var kind = token.slice(0, 1);
+      var idx = parseInt(token.slice(2), 10);
+      if (archivePickHelper) {
+        if (kind === 'e') archivePickHelper.picked.existing.splice(idx, 1);
+        else archivePickHelper.picked.added.splice(idx, 1);
+        archivePickHelper.render();
+      }
+      return;
+    }
+
+    var photoGoto = e.target.closest('[data-photo-goto]');
+    if (photoGoto) {
+      photoState.index = parseInt(photoGoto.getAttribute('data-photo-goto'), 10) || 0;
+      renderPhotoModal();
+      return;
+    }
+
+    var archiveOpen = e.target.closest('[data-archive-open]');
+    if (archiveOpen) {
+      openPhotoModal(archiveOpen.getAttribute('data-archive-open'), 0);
+      return;
     }
 
     /* ---------- 관리자 모드 ---------- */
@@ -2520,6 +2654,7 @@
 
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    if (!$('#photoModal').hidden) { closePhotoModal(); return; }
     if (!$('#legalModal').hidden) { closeLegal(); return; }
     if (!$('#confirmModal').hidden) { closeConfirm(); return; }
     if (!$('#formModal').hidden) { closeFormModal(); return; }
