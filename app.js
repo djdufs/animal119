@@ -250,6 +250,8 @@
     renderSchedules();
     renderArchive();
     renderDashboard();
+    renderAdminScreen();
+    if (activeView === 'admin' && !isAdmin()) showView(currentUser() ? 'dashboard' : 'home', { scroll: false });
   }
 
   /* ----------------------------- 유틸 ----------------------------- */
@@ -383,12 +385,23 @@
   }
 
   /* ----------------------------- 라우팅 ----------------------------- */
-  var VIEW_NAMES = ['home', 'intro', 'volunteer', 'archive', 'quiz', 'dashboard'];
+  var VIEW_NAMES = ['home', 'intro', 'volunteer', 'archive', 'quiz', 'dashboard', 'admin'];
   var activeView = 'home';
+
+  function isAdmin() {
+    var me = currentUser();
+    return !!(me && me.admin);
+  }
 
   function showView(name, opts) {
     if (VIEW_NAMES.indexOf(name) === -1) name = 'home';
+    // 관리자 화면은 대표만 열 수 있어. 주소로 바로 들어와도 되돌려 보낸다.
+    if (name === 'admin' && !isAdmin()) {
+      toast('관리자 화면은 대표만 열 수 있어.');
+      name = currentUser() ? 'dashboard' : 'home';
+    }
     activeView = name;
+    document.body.classList.toggle('admin-mode', name === 'admin');
     VIEW_NAMES.forEach(function (v) {
       var el = $('#view-' + v);
       if (!el) return;
@@ -402,6 +415,7 @@
     if (name === 'quiz') {
       if (!quiz.started || (opts && opts.reset)) quiz.start();
     }
+    if (name === 'admin') renderAdminScreen();
     renderDashboard();
     if ((!opts || opts.scroll !== false) && name !== 'home') {
       var target = $('#content');
@@ -430,8 +444,10 @@
   function renderTopbar() {
     var btn = $('#loginButton');
     var logout = $('#logoutButton');
+    var adminBtn = $('#adminButton');
     var me = currentUser();
     if (logout) logout.hidden = !me;
+    if (adminBtn) adminBtn.hidden = !(me && me.admin);
     if (me) {
       btn.innerHTML = '<span class="topbar-avatar"><img src="' + crewOf(me.crew).img + '" alt=""></span>' + esc(me.name);
       btn.setAttribute('data-view', 'dashboard');
@@ -545,6 +561,14 @@
 
   function renderSchedules() {
     var list = state.schedules.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    if (!list.length) {
+      $('#scheduleList').innerHTML = '<div class="card empty-card">' +
+        '<span class="empty-emoji" aria-hidden="true">🐾</span>' +
+        '<h3>새 봉사 일정을 준비 중이야</h3>' +
+        '<p>다음 달 보호소 봉사가 정해지면 여기에서 바로 신청할 수 있어.<br>문의는 인스타그램 DM으로 부탁해.</p>' +
+      '</div>';
+      return;
+    }
     $('#scheduleList').innerHTML = list.map(scheduleCard).join('');
   }
 
@@ -1083,20 +1107,27 @@
     var upcoming = state.schedules.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 3);
     var signupCard = '<div class="card">' +
       '<div class="card-head"><h2>다음 출동 &amp; 신청</h2><span class="tag tag-soft">' + upcoming.length + '건</span></div>' +
-      '<ul class="ledger-list">' + upcoming.map(function (s) {
-        var signed = isSignedUp(s.id);
-        return '<li><span class="l-date">' + dateLabel(s.date) + '</span>' +
-          '<span class="l-title">' + esc(s.title) + ' <span class="l-kind">' + dday(s.date) + '</span></span>' +
-          '<button class="btn btn-sm ' + (signed ? 'btn-cream' : 'btn-red') + '" type="button" data-signup="' + s.id + '">' + (signed ? '취소' : '신청') + '</button></li>';
-      }).join('') + '</ul>' +
+      (upcoming.length
+        ? '<ul class="ledger-list">' + upcoming.map(function (s) {
+            var signed = isSignedUp(s.id);
+            return '<li><span class="l-date">' + dateLabel(s.date) + '</span>' +
+              '<span class="l-title">' + esc(s.title) + ' <span class="l-kind">' + dday(s.date) + '</span></span>' +
+              '<button class="btn btn-sm ' + (signed ? 'btn-cream' : 'btn-red') + '" type="button" data-signup="' + s.id + '">' + (signed ? '취소' : '신청') + '</button></li>';
+          }).join('') + '</ul>'
+        : '<p class="admin-hint">아직 예정된 봉사가 없어. 새 일정이 열리면 알려 줄게.</p>') +
     '</div>';
 
-    // 관리자 모드 (대표만)
-    var admin = me.admin ? renderAdminMode() : '';
+    // 관리자 화면 진입 카드 (대표만)
+    var adminEntry = me.admin
+      ? '<button class="admin-entry-card" type="button" data-view="admin">' +
+          '<span class="aec-icon" aria-hidden="true">🛠️</span>' +
+          '<span class="aec-text"><strong>관리자 화면</strong><small>계정 · 봉사 · 회비 · 앨범 · 모임소개 관리</small></span>' +
+          '<span class="aec-arrow" aria-hidden="true">→</span>' +
+        '</button>'
+      : '';
 
-    // 대표는 관리자 모드를 수첩 위에 먼저 보여 준다.
     body.innerHTML = '<div class="dash-stack">' +
-      admin +
+      adminEntry +
       '<div class="dash-stack" style="grid-column:1/-1;gap:16px;display:grid">' +
         passport + stampCard +
       '</div>' +
@@ -1117,7 +1148,7 @@
   var CATEGORY_OPTIONS = ['보호소 봉사', '산책', '캠페인', '후원', '기타'];
   var KIND_OPTIONS = ['회비', '후원', '지출', '물품'];
 
-  var adminState = { tab: 'members', openSignups: null, loadingSchedules: false };
+  var adminState = { tab: 'members', openSignups: null, openMember: null, loadingSchedules: false };
 
   function pendingMembers() {
     return state.members.filter(function (m) { return m.status === 'pending'; });
@@ -1136,8 +1167,16 @@
     return (n > 0 ? '+' : '') + n.toLocaleString('ko-KR') + '원';
   }
 
-  /* ---------- 관리자 모드 카드 ---------- */
-  function renderAdminMode() {
+  /* ---------- 관리자 화면 (별도 뷰) ---------- */
+  function renderAdminScreen() {
+    var tabsEl = $('#adminTabs');
+    var panel = $('#adminPanel');
+    if (!tabsEl || !panel) return;
+    if (!isAdmin()) {
+      tabsEl.innerHTML = '';
+      panel.innerHTML = '';
+      return;
+    }
     var tabs = [
       { id: 'members', label: '👥 계정 관리' },
       { id: 'schedules', label: '📅 봉사 관리' },
@@ -1146,17 +1185,15 @@
       { id: 'about', label: '📝 모임소개' }
     ];
     var pendingCount = pendingMembers().length;
-    var html = '<div class="card admin-card span-2" id="adminMode">' +
-      '<div class="card-head"><h2>🛠️ 관리자 모드</h2><span class="tag tag-red">대표 전용</span></div>' +
-      '<div class="admin-tabs" role="tablist" aria-label="관리자 메뉴">';
+    var html = '';
     tabs.forEach(function (t) {
       var on = adminState.tab === t.id;
       var badge = t.id === 'members' && pendingCount ? '<span class="tab-badge">' + pendingCount + '</span>' : '';
       html += '<button class="admin-tab' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + on + '" data-admin-tab="' + t.id + '">' +
         t.label + badge + '</button>';
     });
-    html += '</div><div class="admin-panel" id="adminPanel">' + adminPanelHtml() + '</div></div>';
-    return html;
+    tabsEl.innerHTML = html;
+    panel.innerHTML = adminPanelHtml();
   }
 
   function renderAdminPanel() {
@@ -1189,6 +1226,7 @@
       '<button class="btn btn-red btn-sm" type="button" data-admin-add="member">+ 새 대원 추가</button>' +
     '</div>' +
     '<div class="member-rows">' + members.map(memberAdminRow).join('') + '</div>';
+    if (!members.length) html += '<p class="admin-empty">아직 등록된 대원이 없어.</p>';
     return html;
   }
 
@@ -1212,7 +1250,8 @@
   function memberAdminRow(m) {
     var statusTag = m.status && m.status !== 'active'
       ? ' <span class="badge-status">' + esc(STATUS_LABEL[m.status] || m.status) + '</span>' : '';
-    return '<div class="admin-item' + (m.admin ? ' is-admin' : '') + '">' +
+    var open = adminState.openMember === m.id;
+    return '<div class="admin-item' + (m.admin ? ' is-admin' : '') + (open ? ' is-open' : '') + '">' +
       '<div class="ai-top">' +
         '<img class="ai-avatar" src="' + crewImg(m.crew) + '" alt="">' +
         '<div class="ai-info">' +
@@ -1221,13 +1260,17 @@
           '<div class="m-meta">' + esc(m.role) + ' · ' + esc(crewOf(m.crew).name) + ' · ' + m.joins + '회 · ' + m.hours + '시간</div>' +
           (m.memo ? '<div class="m-memo">“' + esc(m.memo) + '”</div>' : '') +
         '</div>' +
-        '<button class="btn btn-cream btn-xs" type="button" data-member-edit="' + m.id + '">수정</button>' +
       '</div>' +
-      '<div class="ai-actions">' +
+      '<div class="ai-primary">' +
         '<button class="btn btn-mint btn-xs" type="button" data-attend="' + m.id + '">출석 +1</button>' +
-        '<button class="btn btn-ghost btn-xs" type="button" data-attend-minus="' + m.id + '">−1</button>' +
-        '<button class="btn btn-ghost btn-xs danger" type="button" data-member-del="' + m.id + '">삭제</button>' +
+        '<button class="btn btn-ghost btn-xs more-toggle' + (open ? ' is-open' : '') + '" type="button" data-member-more="' + m.id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+          (open ? '관리 닫기' : '관리') + '</button>' +
       '</div>' +
+      (open ? '<div class="ai-more">' +
+        '<button class="btn btn-ghost btn-xs" type="button" data-attend-minus="' + m.id + '">출석 −1 되돌리기</button>' +
+        '<button class="btn btn-ghost btn-xs" type="button" data-member-edit="' + m.id + '">정보 수정</button>' +
+        '<button class="btn btn-ghost btn-xs danger" type="button" data-member-del="' + m.id + '">대원 삭제</button>' +
+      '</div>' : '') +
     '</div>';
   }
 
@@ -1242,6 +1285,9 @@
       html += '<p class="admin-hint">' + (adminState.loadingSchedules ? '신청자 명단을 불러오는 중…' : '신청자 명단을 불러오지 못했어.') + '</p>';
     }
     html += '<div class="admin-list">' + list.map(adminScheduleCard).join('') + '</div>';
+    if (!list.length && state.adminSchedules) {
+      html += '<p class="admin-empty">등록된 봉사 일정이 없어. 위의 <strong>+ 새 봉사 일정</strong>으로 추가해 줘.</p>';
+    }
     return html;
   }
 
@@ -1261,8 +1307,8 @@
       '</div>' +
       '<div class="ai-actions">' +
         '<button class="btn btn-cream btn-xs" type="button" data-sched-signups="' + s.id + '">신청자 보기 (' + signups.length + '/' + s.capacity + ')</button>' +
-        '<button class="btn btn-ghost btn-xs" type="button" data-sched-edit="' + s.id + '">수정</button>' +
-        '<button class="btn btn-ghost btn-xs danger" type="button" data-sched-del="' + s.id + '">삭제</button>' +
+        '<button class="link-btn" type="button" data-sched-edit="' + s.id + '">수정</button>' +
+        '<button class="link-btn danger" type="button" data-sched-del="' + s.id + '">삭제</button>' +
       '</div>' +
       (open ? signupPanel(s, signups) : '') +
     '</div>';
@@ -1277,7 +1323,7 @@
       ? '<ul class="signup-list">' + signups.map(function (g) {
           return '<li><img src="' + crewImg(g.crew) + '" alt=""><span class="su-name">' + esc(g.name) +
             '<small>' + esc(g.role || '') + '</small></span>' +
-            '<button class="btn btn-ghost btn-xs danger" type="button" data-signup-remove="' + s.id + '|' + g.memberId + '">제외</button></li>';
+            '<button class="link-btn danger" type="button" data-signup-remove="' + s.id + '|' + g.memberId + '">제외</button></li>';
         }).join('') + '</ul>'
       : '<p class="admin-hint">아직 신청한 대원이 없어.</p>';
     var adder = selectable.length
@@ -1306,11 +1352,12 @@
           '<span class="l-amt ' + kindClass(item.amount) + '">' + amountText(item.amount) + '</span>' +
         '</div>' +
         '<div class="al-actions">' +
-          '<button class="btn btn-ghost btn-xs" type="button" data-ledger-edit="' + item.id + '">수정</button>' +
-          '<button class="btn btn-ghost btn-xs danger" type="button" data-ledger-del="' + item.id + '">삭제</button>' +
+          '<button class="link-btn" type="button" data-ledger-edit="' + item.id + '">수정</button>' +
+          '<button class="link-btn danger" type="button" data-ledger-del="' + item.id + '">삭제</button>' +
         '</div>' +
       '</li>';
     }).join('') + '</ul>';
+    if (!list.length) html += '<p class="admin-empty">아직 기록된 정산 내역이 없어.</p>';
     return html;
   }
 
@@ -1334,11 +1381,12 @@
           '</div>' +
         '</div>' +
         '<div class="ai-actions">' +
-          '<button class="btn btn-ghost btn-xs" type="button" data-archive-edit="' + a.id + '">수정</button>' +
-          '<button class="btn btn-ghost btn-xs danger" type="button" data-archive-del="' + a.id + '">삭제</button>' +
+          '<button class="link-btn" type="button" data-archive-edit="' + a.id + '">수정</button>' +
+          '<button class="link-btn danger" type="button" data-archive-del="' + a.id + '">삭제</button>' +
         '</div>' +
       '</div>';
     }).join('') + '</div>';
+    if (!list.length) html += '<p class="admin-empty">아직 앨범이 없어. 위의 <strong>+ 새 앨범</strong>으로 첫 사진을 올려 보자.</p>';
     return html;
   }
 
@@ -1953,10 +2001,19 @@
     if (adminTab) {
       adminState.tab = adminTab.getAttribute('data-admin-tab');
       adminState.openSignups = null;
-      renderDashboard();
-      var mode = $('#adminMode');
-      if (mode) mode.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      adminState.openMember = null;
+      renderAdminScreen();
+      var adminTop = $('#view-admin');
+      if (adminTop) adminTop.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (adminState.tab === 'schedules' && !state.adminSchedules) loadAdminSchedules();
+      return;
+    }
+
+    var memberMore = e.target.closest('[data-member-more]');
+    if (memberMore) {
+      var moreId = memberMore.getAttribute('data-member-more');
+      adminState.openMember = adminState.openMember === moreId ? null : moreId;
+      renderAdminPanel();
       return;
     }
 
