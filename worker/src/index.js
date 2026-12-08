@@ -69,6 +69,19 @@ const ABOUT_DEFAULTS = {
 };
 const ABOUT_FIELDS = Object.keys(ABOUT_DEFAULTS);
 
+/* 대외용 FAQ 기본값 (site_settings 'faq_items' 에 JSON으로 저장, 관리자가 고침) */
+const FAQ_DEFAULTS = [
+  { q: '초보자도 참여할 수 있나요?', a: '봉사 경험이 없어도 괜찮아. 첫 봉사 때 대원이 옆에서 하나부터 알려 줘. 손이 필요한 일이 많아서 처음 온 사람도 바로 도와.' },
+  { q: '혼자 신청해도 괜찮나요?', a: '혼자 오는 대원이 더 많아. 접수하면 카풀 자리를 같이 잡아 주고, 봉사 뒤엔 다 같이 사진 찍고 밥도 먹어.' },
+  { q: '회비나 참가비가 있나요?', a: '참가비는 따로 없어. 모임 회비는 대원끼리 모아 투명하게 정산하고, 쓰임은 대원 공간의 회비 통장에 그대로 남겨. 자세한 금액은 문의할 때 안내해 줄게.' },
+  { q: '주로 어떤 활동을 하나요?', a: '보호소 청소·산책 봉사, 반려문화 캠페인, 동물 관련 교육과 후원 나눔을 함께해. 일정은 한두 달에 한 번씩 열려.' },
+  { q: '가입 절차는 어떻게 되나요?', a: '사이트에서 회원가입을 신청하면 대표가 확인해서 승인해 줘. 승인되면 로그인해서 대원 공간을 쓸 수 있어. 보통 하루 안에 확인해.' },
+  { q: '봉사할 때 뭘 챙겨 가야 하나요?', a: '일정마다 준비물을 함께 알려 줘. 보통은 움직이기 편한 복장과 개인 물병이면 충분해.' },
+];
+const FAQ_MAX = 30;
+const TIMELINE_MAX = 60;
+const INQUIRY_STATUSES = ['pending', 'done'];
+
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -298,6 +311,280 @@ async function saveAbout(env, patch) {
   return loadAbout(env);
 }
 
+/* ------------------------------ 대외용 설정 (FAQ · 임팩트 · 타임라인) ------------------------------ */
+async function getSetting(env, key, fallback) {
+  try {
+    const row = await env.DB.prepare('SELECT value FROM site_settings WHERE key = ?1').bind(key).first();
+    if (!row || row.value == null || row.value === '') return fallback;
+    return JSON.parse(row.value);
+  } catch (e) { return fallback; }
+}
+async function setSetting(env, key, value) {
+  await env.DB.prepare(
+    `INSERT INTO site_settings (key, value, updated_at) VALUES (?1, ?2, datetime('now'))
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+  ).bind(key, JSON.stringify(value)).run();
+}
+function cleanFaqItem(item) {
+  if (!item || typeof item !== 'object') return null;
+  const q = str(item.q, 120);
+  const a = str(item.a, 600);
+  if (!q || !a) return null;
+  return { q, a };
+}
+async function loadFaqs(env) {
+  const saved = await getSetting(env, 'faq_items', null);
+  if (!Array.isArray(saved) || !saved.length) return FAQ_DEFAULTS.map((f) => ({ ...f }));
+  const list = saved.map(cleanFaqItem).filter(Boolean).slice(0, FAQ_MAX);
+  return list.length ? list : FAQ_DEFAULTS.map((f) => ({ ...f }));
+}
+
+const IMPACT_ZERO = { hours: 0, activities: 0, partners: 0 };
+function cleanImpactBase(value) {
+  const src = value && typeof value === 'object' ? value : {};
+  return {
+    hours: clampInt(src.hours, 0, 0, 999999),
+    activities: clampInt(src.activities, 0, 0, 999999),
+    partners: clampInt(src.partners, 0, 0, 9999),
+  };
+}
+/* 누적 임팩트: 실제 DB 집계(출석 시간·지난 일정 수·함께한 장소) + 관리자 보정값(기본 0).
+   회비 금액·잔액은 절대 포함하지 않습니다. */
+async function loadImpact(env) {
+  let row = null;
+  try {
+    row = await env.DB.prepare(
+      `SELECT
+         (SELECT COALESCE(SUM(hours),0) FROM schedule_attendance) AS att_hours,
+         (SELECT COUNT(*) FROM schedules WHERE date <= date('now')) AS past_events,
+         (SELECT COUNT(DISTINCT place) FROM schedules
+            WHERE date <= date('now') AND place IS NOT NULL AND TRIM(place) <> ''
+              AND UPPER(TRIM(place)) NOT IN ('ZOOM', '온라인')) AS places,
+         (SELECT MIN(joined) FROM members) AS since`
+    ).first();
+  } catch (e) { row = null; }
+  const base = cleanImpactBase(await getSetting(env, 'impact_base', IMPACT_ZERO));
+  const computed = {
+    hours: row ? toInt(row.att_hours, 0) : 0,
+    activities: row ? toInt(row.past_events, 0) : 0,
+    partners: row ? toInt(row.places, 0) : 0,
+  };
+  return {
+    hours: computed.hours + base.hours,
+    activities: computed.activities + base.activities,
+    partners: computed.partners + base.partners,
+    since: row && row.since ? String(row.since).slice(0, 4) : '',
+    base,
+    computed,
+  };
+}
+
+function cleanYm(value) {
+  const raw = str(value, 7);
+  if (/^\d{4}-\d{2}$/.test(raw)) return raw;
+  if (/^\d{4}$/.test(raw)) return raw;
+  return '';
+}
+function mapTimeline(row) {
+  return {
+    id: row.id,
+    ym: row.ym || '',
+    title: row.title || '',
+    description: row.description || '',
+    icon: row.icon || '🐾',
+    sort: toInt(row.sort, 0),
+  };
+}
+async function loadTimelines(env) {
+  try {
+    const { results } = await env.DB.prepare(
+      'SELECT * FROM timelines ORDER BY ym DESC, sort ASC, created_at DESC'
+    ).all();
+    return (results || []).map(mapTimeline);
+  } catch (e) { return []; }
+}
+
+/* ------------------------------ 간편 문의함 ------------------------------ */
+async function handleInquiryCreate(request, env) {
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.', 422);
+  /* 숨김 허니팟: 봇이 채우면 저장하지 않고 접수된 것처럼 응답합니다. */
+  if (str(body.website, 200)) return json({ ok: true, message: '문의를 접수했어요.' }, 201);
+
+  const name = str(body.name, 20);
+  const contact = str(body.contact, 100);
+  const message = str(body.message, 1000);
+  if (!name) return fail('이름이나 닉네임을 입력해 주세요.', 422);
+  if (contact.length < 3) return fail('연락받을 수단(카톡 ID·연락처·이메일)을 적어 주세요.', 422);
+  if (message.length < 5) return fail('문의 내용을 5자 이상 적어 주세요.', 422);
+  if (body.agreed !== true) return fail('개인정보 수집·이용에 동의해 주세요.', 422);
+
+  const recent = await env.DB.prepare(
+    "SELECT COUNT(*) AS cnt FROM inquiries WHERE created_at > datetime('now','-10 minutes')"
+  ).first();
+  if ((recent ? recent.cnt : 0) >= 20) return fail('문의가 잠시 몰렸어요. 몇 분 뒤에 다시 남겨 주세요.', 429);
+
+  const id = newId('q');
+  await env.DB.prepare(
+    `INSERT INTO inquiries (id, name, contact, message, status, admin_note, agreed_at)
+     VALUES (?1, ?2, ?3, ?4, 'pending', '', datetime('now'))`
+  ).bind(id, name, contact, message).run();
+  return json({ ok: true, id, message: '문의를 접수했어요. 확인하고 답장할게요!' }, 201);
+}
+
+function mapInquiry(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    contact: row.contact,
+    message: row.message,
+    status: row.status === 'done' ? 'done' : 'pending',
+    adminNote: row.admin_note || '',
+    createdAt: row.created_at || null,
+  };
+}
+async function loadInquiries(env) {
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM inquiries ORDER BY CASE status WHEN \'pending\' THEN 0 ELSE 1 END, created_at DESC'
+  ).all();
+  return (results || []).map(mapInquiry);
+}
+async function handleAdminInquiries(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const inquiries = await loadInquiries(env);
+  return json({ inquiries, pendingCount: inquiries.filter((i) => i.status === 'pending').length });
+}
+async function handleAdminInquiryUpdate(request, env, inquiryId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.', 422);
+  const target = await env.DB.prepare('SELECT * FROM inquiries WHERE id = ?1').bind(inquiryId).first();
+  if (!target) return fail('문의를 찾을 수 없어요.', 404);
+
+  const sets = [];
+  const values = [];
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+  if (has('status')) {
+    if (!INQUIRY_STATUSES.includes(body.status)) return fail('상태 값을 확인해 주세요.', 422);
+    sets.push('status = ?'); values.push(body.status);
+  }
+  if (has('adminNote')) { sets.push('admin_note = ?'); values.push(str(body.adminNote, 500)); }
+  if (!sets.length) return fail('바꿀 내용이 없어요.', 422);
+  await env.DB.prepare(`UPDATE inquiries SET ${sets.join(', ')} WHERE id = ?`).bind(...values, inquiryId).run();
+
+  const inquiries = await loadInquiries(env);
+  return json({
+    ok: true,
+    inquiry: inquiries.filter((i) => i.id === inquiryId)[0] || null,
+    inquiries,
+    pendingCount: inquiries.filter((i) => i.status === 'pending').length,
+  });
+}
+async function handleAdminInquiryDelete(request, env, inquiryId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const target = await env.DB.prepare('SELECT id FROM inquiries WHERE id = ?1').bind(inquiryId).first();
+  if (!target) return fail('문의를 찾을 수 없어요.', 404);
+  await env.DB.prepare('DELETE FROM inquiries WHERE id = ?1').bind(inquiryId).run();
+  const inquiries = await loadInquiries(env);
+  return json({
+    ok: true, deleted: inquiryId, inquiries,
+    pendingCount: inquiries.filter((i) => i.status === 'pending').length,
+  });
+}
+
+/* ------------------------------ 관리자 · 대외 설정 ------------------------------ */
+async function handleAdminPublicSettings(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const [faqs, timelines, impact] = await Promise.all([loadFaqs(env), loadTimelines(env), loadImpact(env)]);
+  return json({ faqs, timelines, impact });
+}
+
+async function handleAdminPublicSettingsUpdate(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.', 422);
+
+  if (Object.prototype.hasOwnProperty.call(body, 'faqs')) {
+    if (!Array.isArray(body.faqs)) return fail('FAQ 목록 형식을 확인해 주세요.', 422);
+    if (body.faqs.length > FAQ_MAX) return fail(`FAQ는 최대 ${FAQ_MAX}개까지 넣을 수 있어요.`, 422);
+    const list = body.faqs.map(cleanFaqItem).filter(Boolean);
+    if (!list.length) return fail('FAQ는 한 개 이상 남겨 주세요.', 422);
+    await setSetting(env, 'faq_items', list);
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'impactBase')) {
+    await setSetting(env, 'impact_base', cleanImpactBase(body.impactBase));
+  }
+
+  const [faqs, timelines, impact] = await Promise.all([loadFaqs(env), loadTimelines(env), loadImpact(env)]);
+  return json({ ok: true, faqs, timelines, impact });
+}
+
+async function handleAdminTimelineCreate(request, env) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.', 422);
+  const ym = cleanYm(body.ym);
+  const title = str(body.title, 80);
+  if (!ym) return fail('연도·월을 YYYY-MM 형식으로 적어 주세요.', 422);
+  if (!title) return fail('이정표 제목을 입력해 주세요.', 422);
+  const total = await env.DB.prepare('SELECT COUNT(*) AS cnt FROM timelines').first();
+  if ((total ? total.cnt : 0) >= TIMELINE_MAX) return fail(`발자취는 최대 ${TIMELINE_MAX}개까지 넣을 수 있어요.`, 422);
+
+  const id = newId('t');
+  await env.DB.prepare(
+    'INSERT INTO timelines (id, ym, title, description, icon, sort) VALUES (?1, ?2, ?3, ?4, ?5, ?6)'
+  ).bind(id, ym, title, str(body.description, 300), str(body.icon, 4) || '🐾', clampInt(body.sort, 0, -999, 999)).run();
+  const timelines = await loadTimelines(env);
+  return json({ ok: true, id, timelines });
+}
+
+async function handleAdminTimelineUpdate(request, env, timelineId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  if (!body) return fail('요청 형식이 올바르지 않아요.', 422);
+  const target = await env.DB.prepare('SELECT * FROM timelines WHERE id = ?1').bind(timelineId).first();
+  if (!target) return fail('발자취 항목을 찾을 수 없어요.', 404);
+
+  const sets = [];
+  const values = [];
+  const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+  if (has('ym')) {
+    const ym = cleanYm(body.ym);
+    if (!ym) return fail('연도·월을 YYYY-MM 형식으로 적어 주세요.', 422);
+    sets.push('ym = ?'); values.push(ym);
+  }
+  if (has('title')) {
+    const title = str(body.title, 80);
+    if (!title) return fail('이정표 제목을 비울 수 없어요.', 422);
+    sets.push('title = ?'); values.push(title);
+  }
+  if (has('description')) { sets.push('description = ?'); values.push(str(body.description, 300)); }
+  if (has('icon')) { sets.push('icon = ?'); values.push(str(body.icon, 4) || '🐾'); }
+  if (has('sort')) { sets.push('sort = ?'); values.push(clampInt(body.sort, target.sort, -999, 999)); }
+  if (!sets.length) return fail('바꿀 내용이 없어요.', 422);
+  await env.DB.prepare(`UPDATE timelines SET ${sets.join(', ')} WHERE id = ?`).bind(...values, timelineId).run();
+
+  const timelines = await loadTimelines(env);
+  return json({ ok: true, timeline: timelines.filter((t) => t.id === timelineId)[0] || null, timelines });
+}
+
+async function handleAdminTimelineDelete(request, env, timelineId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const target = await env.DB.prepare('SELECT id FROM timelines WHERE id = ?1').bind(timelineId).first();
+  if (!target) return fail('발자취 항목을 찾을 수 없어요.', 404);
+  await env.DB.prepare('DELETE FROM timelines WHERE id = ?1').bind(timelineId).run();
+  const timelines = await loadTimelines(env);
+  return json({ ok: true, deleted: timelineId, timelines });
+}
+
 /* ------------------------------ 인증 ------------------------------ */
 async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -324,8 +611,10 @@ async function requireAdmin(request, env) {
    schedules(봉사 일정)·ledger(회비 통장)·members(대원 목록)·summary(회비 잔액)는
    비로그인 응답에 절대 싣지 않습니다. 대원은 /api/session 으로 받아 갑니다. */
 async function handlePublic(env) {
-  const [archives, about] = await Promise.all([loadArchives(env), loadAbout(env)]);
-  return json({ archives, about });
+  const [archives, about, faqs, timelines, impact] = await Promise.all([
+    loadArchives(env), loadAbout(env), loadFaqs(env), loadTimelines(env), loadImpact(env),
+  ]);
+  return json({ archives, about, faqs, timelines, impact });
 }
 
 async function handleLogin(request, env) {
@@ -358,11 +647,12 @@ async function handleLogin(request, env) {
   const token = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, '');
   await env.DB.prepare('INSERT INTO sessions (token, member_id) VALUES (?1, ?2)').bind(token, row.id).run();
 
-  const [schedules, ledger, archives, members, sum, about] = await Promise.all([
+  const [schedules, ledger, archives, members, sum, about, faqs, timelines, impact] = await Promise.all([
     loadSchedules(env, row.id), loadLedger(env), loadArchives(env),
     loadMembers(env, row.is_admin ? {} : { onlyActive: true }), summary(env), loadAbout(env),
+    loadFaqs(env), loadTimelines(env), loadImpact(env),
   ]);
-  return json({ token, member: mapMember(row), members, schedules, ledger, archives, summary: sum, about });
+  return json({ token, member: mapMember(row), members, schedules, ledger, archives, summary: sum, about, faqs, timelines, impact });
 }
 
 async function handleSignup(request, env) {
@@ -412,11 +702,12 @@ async function handleSession(request, env) {
   const me = await currentMember(request, env);
   if (!me) return fail('세션이 만료됐어요. 다시 로그인해 주세요.', 401);
   if ((me.status || 'active') !== 'active') return fail('이용할 수 없는 계정이에요. 대표에게 문의해 주세요.', 403);
-  const [schedules, ledger, archives, members, sum, about] = await Promise.all([
+  const [schedules, ledger, archives, members, sum, about, faqs, timelines, impact] = await Promise.all([
     loadSchedules(env, me.id), loadLedger(env), loadArchives(env),
     loadMembers(env, me.is_admin ? {} : { onlyActive: true }), summary(env), loadAbout(env),
+    loadFaqs(env), loadTimelines(env), loadImpact(env),
   ]);
-  return json({ member: mapMember(me), members, schedules, ledger, archives, summary: sum, about });
+  return json({ member: mapMember(me), members, schedules, ledger, archives, summary: sum, about, faqs, timelines, impact });
 }
 
 async function handleLogout(request, env) {
@@ -1114,6 +1405,8 @@ export default {
         return json({ ok: true, members: row ? row.members : 0, r2: !!env.MEDIA });
       }
       if (method === 'GET' && path === '/api/public') return handlePublic(env);
+      if (method === 'POST' && path === '/api/public/inquiries') return handleInquiryCreate(request, env);
+      if (method === 'POST' && path === '/api/inquiries') return handleInquiryCreate(request, env);
       if (method === 'POST' && path === '/api/signup') return handleSignup(request, env);
       if (method === 'POST' && path === '/api/login') return handleLogin(request, env);
       if (method === 'POST' && path === '/api/logout') return handleLogout(request, env);
@@ -1130,6 +1423,28 @@ export default {
       if (path === '/api/admin/about') {
         if (method === 'GET') return handleAdminAbout(request, env);
         if (method === 'PUT' || method === 'PATCH' || method === 'POST') return handleAdminAboutUpdate(request, env);
+      }
+
+      /* ---- 관리자 · 대외 설정(FAQ·임팩트·발자취) ---- */
+      if (path === '/api/admin/public-settings') {
+        if (method === 'GET') return handleAdminPublicSettings(request, env);
+        if (method === 'PUT' || method === 'PATCH' || method === 'POST') return handleAdminPublicSettingsUpdate(request, env);
+      }
+      if (path === '/api/admin/timelines' && method === 'POST') return handleAdminTimelineCreate(request, env);
+      let tm = path.match(/^\/api\/admin\/timelines\/([^/]+)$/);
+      if (tm) {
+        const tlId = decodeURIComponent(tm[1]);
+        if (method === 'PATCH' || method === 'PUT') return handleAdminTimelineUpdate(request, env, tlId);
+        if (method === 'DELETE') return handleAdminTimelineDelete(request, env, tlId);
+      }
+
+      /* ---- 관리자 · 문의함 ---- */
+      if (path === '/api/admin/inquiries' && method === 'GET') return handleAdminInquiries(request, env);
+      let qm = path.match(/^\/api\/admin\/inquiries\/([^/]+)$/);
+      if (qm) {
+        const qId = decodeURIComponent(qm[1]);
+        if (method === 'PATCH' || method === 'PUT') return handleAdminInquiryUpdate(request, env, qId);
+        if (method === 'DELETE') return handleAdminInquiryDelete(request, env, qId);
       }
 
       /* ---- 관리자 · 계정 ---- */

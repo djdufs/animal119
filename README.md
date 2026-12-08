@@ -19,10 +19,14 @@
 
 | 탭 | 내용 |
 | --- | --- |
-| 홈 (마을 게시판) | 새 앨범·펫티켓 퀴즈·모임소개·로그인 안내 (봉사 일정·회비 잔액은 없음) |
-| 모임소개 | 소개·활동 방식 3단계·인스타그램 `@ani_mal119`·신입 문의·가입 안내 |
+| 홈 (마을 게시판) | 새 앨범·펫티켓 퀴즈·모임소개·문의 안내 + **📊 누적 임팩트 보드**(누적 봉사 시간·함께한 활동·함께한 곳, 회비는 없음) |
+| 모임소개 | 소개·활동 방식 3단계·**🕰️ 발자취 타임라인**·인스타그램 `@ani_mal119`·신입 문의·가입 안내 |
 | 추억앨범 | 지난 활동 카드 + 카테고리 필터 (R2에 올린 활동 사진 표시) |
-| 펫티켓 퀴즈 | 모동숲 주민 대화창 스타일 5문제 → 크루 성향 결과 카드(PNG 저장) |
+| 펫티켓 | **📘 펫티켓 미니 가이드 4종**(산책·유기동물 발견·보호소 첫 봉사·응급처치) + 모동숲 주민 대화창 스타일 5문제 → 크루 성향 결과 카드(PNG 저장) |
+| 문의·FAQ | 자주 묻는 질문 아코디언 + **간편 문의 폼**(이름·연락 수단·내용 → D1 `inquiries`, 관리자 문의함으로) |
+
+임팩트 보드 숫자는 실제 집계(출석 시간 · 지난 일정 수 · 함께한 장소)에 관리자 보정값을 더한 값입니다.
+같은 FAQ·발자취·임팩트는 `/api/public`으로 내려가고, 회비·일정·대원 명단은 여전히 싣지 않습니다.
 
 히어로에는 `펫티켓 퀴즈 시작` · `모임소개 보기` · `대원 로그인 · 가입`만 두고, 내부 봉사 일정 칩은 없습니다.
 로그인 모달의 `회원가입` 탭은 대외용에서도 그대로 쓸 수 있습니다.
@@ -41,7 +45,7 @@
 ### 🛠️ 관리자용 (대표 로그인 시)
 
 대원 공간 위의 `관리자 화면` 카드나 상단 `관리자` 버튼으로 `#admin` 별도 화면에 들어갑니다.
-5개 서브탭 — 👥 계정 관리(가입 승인 포함) · 📅 봉사 관리(대원 화면과 같은 월간 격자 달력) · 💰 회비·정산 · 📸 앨범 관리 · 📝 모임소개.
+7개 서브탭 — 👥 계정 관리(가입 승인 포함) · 📅 일정 관리(대원 화면과 같은 월간 격자 달력) · 💰 회비·정산 · 📸 앨범 관리 · 💌 문의함(상태·메모) · 🌟 대외 설정(임팩트 보정·FAQ·발자취) · 📝 모임소개.
 일반 대원이 `#admin`으로 들어오면 대원 공간으로 되돌아갑니다.
 
 ### 약관 · 개인정보
@@ -88,7 +92,8 @@ worker/
 
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
-| GET | `/api/public` | 누구나 | **대외 공개 데이터만** — `archives`(추억앨범) + `about`(모임소개 문구). 일정·회비·대원·요약은 싣지 않습니다 |
+| GET | `/api/public` | 누구나 | **대외 공개 데이터만** — `archives`(추억앨범) + `about`(모임소개 문구) + `faqs`(FAQ) + `timelines`(발자취) + `impact`(누적 임팩트 집계). 일정·회비·대원·요약은 싣지 않습니다 |
+| POST | `/api/public/inquiries` (`/api/inquiries` 별칭) | 누구나 | 간편 문의 접수 `{name,contact,message,agreed}` → 201 (허니팟 `website` 필드, 10분에 20건 초과 시 429) |
 | POST | `/api/signup` | 누구나 | 가입 신청 `{name,pin,crew,memo}` → `status='pending'` (이름 중복 409) |
 | POST | `/api/login` | 누구나 | 이름+PIN → 토큰 + 대원 데이터 전체 (pending이면 403 `error:'pending'`) |
 | GET | `/api/session` (`/api/me`, `/api/member/dashboard` 별칭) | 대원 | 토큰으로 내 정보·`schedules`·`ledger`·`members`·`archives`·`summary`·`about` 다시 받기 |
@@ -114,6 +119,13 @@ worker/
 | DELETE | `/api/admin/archives/:id` | 대표 | 앨범 삭제(R2 사진도 삭제) |
 | GET | `/api/admin/about` | 대표 | 저장된 모임소개 문구 |
 | PUT | `/api/admin/about` | 대표 | 모임소개 문구 저장 `{about:{heroTitle,...}}` → `/api/public` 즉시 반영 |
+| GET | `/api/admin/public-settings` | 대표 | 대외 설정 `{faqs, timelines, impact}` (impact에 `base`·`computed` 포함) |
+| PUT | `/api/admin/public-settings` | 대표 | FAQ·임팩트 보정 저장 `{faqs:[{q,a}], impactBase:{hours,activities,partners}}` |
+| POST | `/api/admin/timelines` | 대표 | 발자취 이정표 추가 `{ym,title,description,icon}` (`ym`은 `YYYY-MM` 또는 `YYYY`) |
+| PATCH/DELETE | `/api/admin/timelines/:id` | 대표 | 이정표 수정·삭제 |
+| GET | `/api/admin/inquiries` | 대표 | 간편 문의함 목록 `{inquiries, pendingCount}` (대기 → 최신 순) |
+| PATCH | `/api/admin/inquiries/:id` | 대표 | 문의 상태·메모 `{status:'done'|'pending', adminNote}` |
+| DELETE | `/api/admin/inquiries/:id` | 대표 | 문의 삭제 |
 | POST | `/api/upload` | 대표 | R2 업로드(multipart `file`, 8MB 이하 이미지) → `{key,url}` |
 | GET | `/api/media/<key>` | 누구나 | R2 이미지 스트리밍 |
 | GET | `/api/health` | 누구나 | 상태 확인 |

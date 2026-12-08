@@ -170,6 +170,9 @@
     archive: [],
     summary: { balance: 0, memberCount: 0, totalHours: 0, next: null },
     about: null,
+    faqs: [],
+    timelines: [],
+    impact: null,
     adminSchedules: null,
     online: false,
     loaded: false
@@ -204,6 +207,9 @@
     state.archive = data.archives || [];
     state.summary = data.summary || state.summary;
     if (data.about) state.about = data.about;
+    if (Array.isArray(data.faqs)) state.faqs = data.faqs;
+    if (Array.isArray(data.timelines)) state.timelines = data.timelines;
+    if (data.impact) state.impact = data.impact;
     state.online = true;
   }
 
@@ -215,6 +221,9 @@
     state.archive = data.archives || [];
     state.summary = data.summary || state.summary;
     if (data.about) state.about = data.about;
+    if (Array.isArray(data.faqs)) state.faqs = data.faqs;
+    if (Array.isArray(data.timelines)) state.timelines = data.timelines;
+    if (data.impact) state.impact = data.impact;
     state.online = true;
   }
 
@@ -263,6 +272,9 @@
     renderHeroCta();
     renderAbout();
     renderHome();
+    renderImpact();
+    renderTimeline();
+    renderFaq();
     renderSchedules();
     renderArchive();
     renderDashboard();
@@ -406,7 +418,7 @@
   }
 
   /* ----------------------------- 라우팅 ----------------------------- */
-  var VIEW_NAMES = ['home', 'intro', 'archive', 'quiz', 'dashboard', 'admin'];
+  var VIEW_NAMES = ['home', 'intro', 'archive', 'quiz', 'connect', 'dashboard', 'admin'];
   var activeView = 'home';
 
   function isAdmin() {
@@ -467,7 +479,8 @@
     { view: 'home', icon: '🏠', label: '홈', cls: 'icon-home' },
     { view: 'intro', icon: '🏡', label: '모임소개', cls: 'icon-intro' },
     { view: 'archive', icon: '📷', label: '추억앨범', cls: 'icon-archive' },
-    { view: 'quiz', icon: '💬', label: '펫티켓 퀴즈', cls: 'icon-quiz' }
+    { view: 'quiz', icon: '💬', label: '펫티켓', cls: 'icon-quiz' },
+    { view: 'connect', icon: '💌', label: '문의·FAQ', cls: 'icon-connect' }
   ];
   var NAV_MEMBER = { view: 'dashboard', icon: '🪪', label: '대원 공간', cls: 'icon-member' };
 
@@ -562,6 +575,11 @@
       html: '<strong>모임소개 · 청년 자원봉사 &amp; 반려문화 모임</strong>' +
         '<span class="b-meta">보호소 봉사 · 반려문화 캠페인 · 후원 나눔</span>'
     });
+    items.push({
+      icon: '💌',
+      html: '<strong>문의 · FAQ</strong>' +
+        '<span class="b-meta">궁금한 건 바로 확인하고, 인스타 DM 없이도 남길 수 있어</span>'
+    });
     var me = currentUser();
     if (me) {
       var nextG = nextGrade(me.joins);
@@ -601,6 +619,151 @@
         '<p>출동 ' + me.joins + '회 · 누적 ' + me.hours + '시간 · ' + esc(gradeOf(me.joins).name) + '</p></div>' +
         '<button class="btn btn-red btn-sm" type="button" data-view="dashboard">대원 공간 열기</button>';
     }
+  }
+
+  /* ----------------------------- 대외용: 누적 임팩트 보드 -----------------------------
+     실제 DB 집계(봉사 출석 시간 · 지난 일정 수 · 함께한 장소) + 관리자 보정값.
+     회비 금액·잔액 같은 내부 숫자는 여기에 싣지 않는다. */
+  function renderImpact() {
+    var grid = $('#impactGrid');
+    if (!grid) return;
+    var im = state.impact || {};
+    var since = $('#impactSince');
+    if (since) since.textContent = im.since ? 'since ' + im.since : '함께한 시간';
+    var cards = [
+      { icon: '🕒', label: '누적 봉사', value: Number(im.hours || 0), unit: '시간' },
+      { icon: '🐾', label: '함께한 활동', value: Number(im.activities || 0), unit: '회' },
+      { icon: '🏡', label: '함께한 곳', value: Number(im.partners || 0), unit: '곳' }
+    ];
+    grid.innerHTML = cards.map(function (c) {
+      var has = c.value > 0;
+      return '<div class="impact-stat">' +
+        '<span class="is-icon" aria-hidden="true">' + c.icon + '</span>' +
+        '<span class="is-fig' + (has ? '' : ' is-zero') + '"><b>' + (has ? c.value.toLocaleString('ko-KR') : '—') + '</b>' +
+          (has ? '<span>' + c.unit + '</span>' : '<span>기록 준비 중</span>') + '</span>' +
+        '<span class="is-label">' + c.label + '</span>' +
+      '</div>';
+    }).join('');
+  }
+
+  /* ----------------------------- 대외용: 발자취 타임라인 ----------------------------- */
+  function ymLabel(ym) {
+    var s = String(ym == null ? '' : ym);
+    if (/^\d{4}-\d{2}$/.test(s)) return s.slice(0, 4) + '.' + s.slice(5, 7);
+    return s;
+  }
+  function renderTimeline() {
+    var listEl = $('#timelineList');
+    if (!listEl) return;
+    var items = state.timelines || [];
+    var count = $('#timelineCount');
+    if (count) count.textContent = items.length ? items.length + '개 이정표' : '이정표';
+    var empty = $('#timelineEmpty');
+    if (empty) empty.hidden = !!items.length;
+    listEl.innerHTML = items.map(function (t, i) {
+      return '<li class="tl-item' + (i === 0 ? ' is-latest' : '') + '">' +
+        '<span class="tl-dot" aria-hidden="true">' + esc(t.icon || '🐾') + '</span>' +
+        '<div class="tl-body">' +
+          '<span class="tl-ym">' + esc(ymLabel(t.ym)) + '</span>' +
+          '<h3 class="tl-title">' + esc(t.title || '') + '</h3>' +
+          (t.description ? '<p class="tl-desc">' + esc(t.description) + '</p>' : '') +
+        '</div>' +
+      '</li>';
+    }).join('');
+  }
+
+  /* ----------------------------- 대외용: FAQ ----------------------------- */
+  var faqOpen = 0;
+  function renderFaq() {
+    var box = $('#faqList');
+    if (!box) return;
+    var faqs = state.faqs || [];
+    var cnt = $('#faqCount');
+    if (cnt) cnt.textContent = faqs.length ? faqs.length + '개' : 'FAQ';
+    if (!faqs.length) {
+      box.innerHTML = '<p class="admin-empty">자주 묻는 질문을 준비 중이야. 아래 간편 문의로 바로 물어봐도 돼.</p>';
+      return;
+    }
+    box.innerHTML = faqs.map(function (f, i) {
+      var open = faqOpen === i;
+      return '<div class="faq-item' + (open ? ' is-open' : '') + '">' +
+        '<button class="faq-q" type="button" data-faq="' + i + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+          '<span class="faq-mark" aria-hidden="true">Q</span>' +
+          '<span class="faq-text">' + esc(f.q) + '</span>' +
+          '<span class="faq-arrow" aria-hidden="true">' + (open ? '−' : '+') + '</span>' +
+        '</button>' +
+        (open ? '<div class="faq-a">' + esc(f.a) + '</div>' : '') +
+      '</div>';
+    }).join('');
+  }
+
+  /* ----------------------------- 대외용: 펫티켓 미니 가이드 ----------------------------- */
+  var GUIDES = [
+    {
+      icon: '🐕', label: '산책 에티켓', title: '같이 걷는 모두가 편한 산책',
+      lead: '목줄 하나, 봉투 한 장이 동네의 하루를 바꿔.',
+      tips: [
+        '목줄은 2m 이내로, 사람이 많은 곳에서는 더 짧게 잡아.',
+        '배변봉투는 여유 있게 두 장 이상 챙기고, 남기지 말고 바로 치워.',
+        '다른 반려견과 마주치면 한쪽으로 비켜서고, 인사는 상대 보호자 의향을 먼저 물어.',
+        '엘리베이터·좁은 골목에서는 안아 들거나 한 번 기다려 줘.',
+        '어린이·노인이 지나가면 짧게 멈춰서 공간을 비켜 주자.'
+      ],
+      foot: '산책 매너는 결국 서로에 대한 배려야. 우리 아이만 편하면 반쪽짜리 산책이야.'
+    },
+    {
+      icon: '🚨', label: '유기동물 발견', title: '길에서 유기견·유기묘를 만났다면',
+      lead: '안타까운 마음보다 먼저, 안전하게 알리는 순서야.',
+      tips: [
+        '차도·인도에 있으면 무리하게 쫓지 말고 안전한 곳에서 지켜봐.',
+        '사람이 다칠 위험이 있으면 119, 일반 구조·보호는 시·군·구 동물보호 담당 부서나 동물보호관리시스템(animal.go.kr)에 신고해.',
+        '가능하면 발견 위치와 사진을 함께 알려 줘. 구조가 훨씬 빨라져.',
+        '다친 아이는 억지로 안고 옮기지 말고 가까운 동물병원에 먼저 전화해.',
+        '우리 집에 임시로 데려오기 전엔 보호소·병원과 상의해 줘.'
+      ],
+      foot: '신고 한 통이 아이의 하루를 바꿔. 기억해 둬: 119는 사람 위급, 유기동물 신고는 지자체·보호소.'
+    },
+    {
+      icon: '🧹', label: '첫 보호소 봉사', title: '처음 가는 보호소, 이렇게 준비해',
+      lead: '잘하려고 애쓰기보다, 아이들 리듬에 맞춰 주는 게 먼저야.',
+      tips: [
+        '움직이기 편한 복장과 미끄러지지 않는 신발, 개인 물병을 챙겨.',
+        '도착하면 아이들 이름·성향·주의사항을 먼저 물어봐.',
+        '손 씻기와 소독은 기본. 견사 사이 이동 동선도 지켜.',
+        '사진은 보호소 규칙을 확인하고, 얼굴·시설이 드러나지 않게 찍어.',
+        '무리한 스킨십보다 조용히 옆에 있어 주는 것만으로도 도움이 돼.'
+      ],
+      foot: '오늘 처음 온 대원이 내일의 오래된 대원이야. 천천히 익숙해지면 돼.'
+    },
+    {
+      icon: '🩹', label: '응급처치', title: '반려동물 응급처치 기초',
+      lead: '상황이 생기면 당황하지 말고, 이 네 가지만 기억해.',
+      tips: [
+        '출혈: 깨끗한 천으로 상처를 5분 이상 꾹 눌러 멈춰. 물로 자주 씻어 내지 마.',
+        '이물질을 삼켰거나 숨이 가쁘면 억지로 빼내지 말고 바로 병원으로 가.',
+        '열사병(헉헉·침 흘림·비틀거림): 그늘로 옮기고 미지근한 물로 몸을 식혀.',
+        '경련·쓰러짐: 주변 위험물만 치우고 시간을 기록해. 입에 손이나 물건을 넣지 마.',
+        '사람이 먹는 약(타이레놀·이부프로펜 등)은 절대 먹이면 안 돼.'
+      ],
+      foot: '이건 기본 안내야. 응급 상황은 망설이지 말고 동물병원에 먼저 전화해.'
+    }
+  ];
+  var guideOpen = 0;
+  function renderGuide() {
+    var tabs = $('#guideTabs');
+    var panel = $('#guidePanel');
+    if (!tabs || !panel) return;
+    tabs.innerHTML = GUIDES.map(function (g, i) {
+      var on = guideOpen === i;
+      return '<button class="guide-tab' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + on + '" data-guide="' + i + '">' +
+        '<span class="gt-icon" aria-hidden="true">' + g.icon + '</span>' + esc(g.label) + '</button>';
+    }).join('');
+    var g = GUIDES[guideOpen] || GUIDES[0];
+    panel.innerHTML = '<div class="guide-head"><h3>' + g.icon + ' ' + esc(g.title) + '</h3><p>' + esc(g.lead) + '</p></div>' +
+      '<ul class="guide-list">' + g.tips.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>' +
+      '<div class="guide-foot"><p>' + esc(g.foot) + '</p>' +
+        '<button class="btn btn-red btn-sm" type="button" data-action="guide-quiz">퀴즈로 확인하기</button>' +
+      '</div>';
   }
 
   /* ----------------------------- 일정 유형 / 월간 캘린더 ----------------------------- */
@@ -1532,7 +1695,7 @@
   var CATEGORY_OPTIONS = ['보호소 봉사', '산책', '캠페인', '교육', '후원', '기타'];
   var KIND_OPTIONS = ['회비', '후원', '지출', '물품'];
 
-  var adminState = { tab: 'members', openSignups: null, openAttendance: null, openMember: null, loadingSchedules: false };
+  var adminState = { tab: 'members', openSignups: null, openAttendance: null, openMember: null, loadingSchedules: false, inquiries: null, inquiryPending: 0, loadingInquiries: false };
 
   function pendingMembers() {
     return state.members.filter(function (m) { return m.status === 'pending'; });
@@ -1566,18 +1729,24 @@
       { id: 'schedules', label: '📅 일정 관리' },
       { id: 'ledger', label: '💰 회비·정산' },
       { id: 'archive', label: '📸 앨범 관리' },
+      { id: 'inquiries', label: '💌 문의함' },
+      { id: 'public', label: '🌟 대외 설정' },
       { id: 'about', label: '📝 모임소개' }
     ];
     var pendingCount = pendingMembers().length;
+    var inquiryPending = adminState.inquiryPending || 0;
     var html = '';
     tabs.forEach(function (t) {
       var on = adminState.tab === t.id;
-      var badge = t.id === 'members' && pendingCount ? '<span class="tab-badge">' + pendingCount + '</span>' : '';
+      var badge = '';
+      if (t.id === 'members' && pendingCount) badge = '<span class="tab-badge">' + pendingCount + '</span>';
+      if (t.id === 'inquiries' && inquiryPending) badge = '<span class="tab-badge">' + inquiryPending + '</span>';
       html += '<button class="admin-tab' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + on + '" data-admin-tab="' + t.id + '">' +
         t.label + badge + '</button>';
     });
     tabsEl.innerHTML = html;
     panel.innerHTML = adminPanelHtml();
+    if (adminState.inquiries === null && !adminState.loadingInquiries) loadAdminInquiries();
   }
 
   function renderAdminPanel() {
@@ -1589,6 +1758,8 @@
     if (adminState.tab === 'schedules') return adminSchedulesHtml();
     if (adminState.tab === 'ledger') return adminLedgerHtml();
     if (adminState.tab === 'archive') return adminArchiveHtml();
+    if (adminState.tab === 'inquiries') return adminInquiriesHtml();
+    if (adminState.tab === 'public') return adminPublicHtml();
     if (adminState.tab === 'about') return adminAboutHtml();
     return adminMembersHtml();
   }
@@ -1896,6 +2067,241 @@
       if (el) el.value = ABOUT_FALLBACK[key];
     });
     toast('기본 문구를 불러왔어. 저장을 눌러야 반영돼.');
+  }
+
+  /* ---------- 💌 문의함 ---------- */
+  function loadAdminInquiries() {
+    if (adminState.loadingInquiries) return Promise.resolve();
+    adminState.loadingInquiries = true;
+    return api('/api/admin/inquiries')
+      .then(function (res) {
+        adminState.inquiries = res.inquiries || [];
+        adminState.inquiryPending = res.pendingCount || 0;
+        adminState.loadingInquiries = false;
+        renderAdminScreen();
+      })
+      .catch(function (err) {
+        adminState.inquiries = [];
+        adminState.loadingInquiries = false;
+        toast(err.message || '문의함을 불러오지 못했어.');
+        renderAdminScreen();
+      });
+  }
+
+  function inquiryRow(q) {
+    var done = q.status === 'done';
+    return '<div class="admin-item inq-item' + (done ? ' is-done' : '') + '">' +
+      '<div class="ai-top">' +
+        '<span class="inq-badge' + (done ? ' is-done' : '') + '" aria-hidden="true">' + (done ? '✅' : '💌') + '</span>' +
+        '<div class="ai-info">' +
+          '<div class="m-name">' + esc(q.name) +
+            ' <span class="badge-status' + (done ? '' : ' is-pending') + '">' + (done ? '처리 완료' : '대기') + '</span></div>' +
+          '<div class="m-meta">' + esc(q.contact) + ' · 접수 ' + esc(q.createdAt || '') + '</div>' +
+          '<div class="m-memo inq-msg">' + esc(q.message) + '</div>' +
+          '<label class="field inq-note"><span>관리 메모</span>' +
+            '<input type="text" data-inq-note="' + q.id + '" maxlength="500" value="' + esc(q.adminNote || '') + '" placeholder="예: 12/10 답장 완료"></label>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ai-actions">' +
+        '<button class="btn btn-mint btn-xs" type="button" data-inq-save="' + q.id + '">메모 저장</button>' +
+        '<button class="btn btn-ghost btn-xs" type="button" data-inq-toggle="' + q.id + '">' + (done ? '대기로 되돌리기' : '처리 완료') + '</button>' +
+        '<button class="link-btn danger" type="button" data-inq-del="' + q.id + '">삭제</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function adminInquiriesHtml() {
+    var list = adminState.inquiries;
+    if (!list) return '<p class="admin-empty">' + (adminState.loadingInquiries ? '문의함을 불러오는 중이야…' : '문의함을 열고 있어…') + '</p>';
+    var pending = list.filter(function (q) { return q.status === 'pending'; });
+    var done = list.filter(function (q) { return q.status === 'done'; });
+    var html = '<div class="admin-toolbar">' +
+      '<h3>간편 문의 <span class="admin-count">' + list.length + '건</span></h3>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-inq-reload>새로고침</button>' +
+    '</div>' +
+    '<p class="admin-hint">사이트 『문의 · FAQ』에서 비로그인 방문자가 남긴 문의야. 메모는 나만 볼 수 있어.</p>' +
+    '<div class="inq-group"><div class="inq-group-head"><span>⏳ 대기</span><b>' + pending.length + '</b></div>' +
+      (pending.length ? pending.map(inquiryRow).join('') : '<p class="admin-empty">처리할 문의가 없어. 깔끔해!</p>') + '</div>';
+    if (done.length) {
+      html += '<div class="inq-group"><div class="inq-group-head"><span>✅ 처리 완료</span><b>' + done.length + '</b></div>' +
+        done.map(inquiryRow).join('') + '</div>';
+    }
+    return html;
+  }
+
+  function applyInquiries(res) {
+    if (res.inquiries) adminState.inquiries = res.inquiries;
+    if (typeof res.pendingCount === 'number') adminState.inquiryPending = res.pendingCount;
+    renderAdminScreen();
+  }
+
+  function toggleInquiry(id) {
+    var q = (adminState.inquiries || []).filter(function (x) { return x.id === id; })[0];
+    if (!q) return;
+    var next = q.status === 'done' ? 'pending' : 'done';
+    api('/api/admin/inquiries/' + encodeURIComponent(id), { method: 'PATCH', body: { status: next } })
+      .then(function (res) {
+        applyInquiries(res);
+        toast(next === 'done' ? '문의를 처리 완료로 표시했어.' : '문의를 대기로 되돌렸어.');
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function saveInquiryNote(id) {
+    var input = document.querySelector('[data-inq-note="' + id + '"]');
+    var note = input ? input.value : '';
+    api('/api/admin/inquiries/' + encodeURIComponent(id), { method: 'PATCH', body: { adminNote: note } })
+      .then(function (res) { applyInquiries(res); toast('메모를 저장했어.'); })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function deleteInquiry(id) {
+    var q = (adminState.inquiries || []).filter(function (x) { return x.id === id; })[0];
+    openConfirm({
+      emoji: '💌',
+      title: (q ? q.name : '이') + '님 문의를 삭제할까?',
+      text: '문의 내용과 메모가 함께 삭제되고 되돌릴 수 없어.',
+      okLabel: '삭제',
+      onOk: function () {
+        return api('/api/admin/inquiries/' + encodeURIComponent(id), { method: 'DELETE' })
+          .then(function (res) { closeConfirm(); applyInquiries(res); toast('문의를 삭제했어.'); })
+          .catch(function (err) { toast(err.message); });
+      }
+    });
+  }
+
+  /* ---------- 🌟 대외 설정 (임팩트 보정 · FAQ · 발자취) ---------- */
+  function timelineAdminRow(t) {
+    return '<div class="admin-item">' +
+      '<div class="ai-top">' +
+        '<span class="tl-admin-icon" aria-hidden="true">' + esc(t.icon || '🐾') + '</span>' +
+        '<div class="ai-info">' +
+          '<div class="m-name">' + esc(t.title) + '</div>' +
+          '<div class="m-meta">' + esc(ymLabel(t.ym)) + '</div>' +
+          (t.description ? '<div class="m-memo">' + esc(t.description) + '</div>' : '') +
+        '</div>' +
+      '</div>' +
+      '<div class="ai-actions">' +
+        '<button class="link-btn" type="button" data-tl-edit="' + t.id + '">수정</button>' +
+        '<button class="link-btn danger" type="button" data-tl-del="' + t.id + '">삭제</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function adminPublicHtml() {
+    var faqs = state.faqs || [];
+    var tl = state.timelines || [];
+    var im = state.impact || null;
+    var base = (im && im.base) || { hours: 0, activities: 0, partners: 0 };
+    var computed = (im && im.computed) || { hours: 0, activities: 0, partners: 0 };
+    var html = '<div class="admin-section"><h3>📊 누적 임팩트 보드</h3>' +
+      '<p class="admin-hint">홈에 보이는 숫자는 실제 기록(봉사 ' + computed.hours + '시간 · 지난 일정 ' + computed.activities + '건 · 장소 ' + computed.partners + '곳)에 아래 보정값을 더한 값이야. 회비·잔액 같은 내부 숫자는 넣지 마.</p>' +
+      '<div class="impact-edit">' +
+        '<label class="field"><span>봉사 시간 보정</span><input type="number" min="0" step="1" id="impactBaseHours" value="' + (base.hours || 0) + '"></label>' +
+        '<label class="field"><span>활동 건수 보정</span><input type="number" min="0" step="1" id="impactBaseActivities" value="' + (base.activities || 0) + '"></label>' +
+        '<label class="field"><span>기관 수 보정</span><input type="number" min="0" step="1" id="impactBasePartners" value="' + (base.partners || 0) + '"></label>' +
+      '</div>' +
+      '<p class="admin-hint">지금 홈에 보이는 값 · 봉사 ' + (im ? im.hours : 0) + '시간 · 활동 ' + (im ? im.activities : 0) + '건 · 기관 ' + (im ? im.partners : 0) + '곳</p>' +
+    '</div>';
+
+    html += '<div class="admin-section"><h3>❓ 자주 묻는 질문</h3>' +
+      '<p class="admin-hint">『문의 · FAQ』 화면에 그대로 보여. 고치거나 빼고 싶은 질문을 정리한 뒤 아래 저장을 눌러 줘.</p>' +
+      '<div class="faq-edit-list" id="faqEditList">' + faqs.map(function (f) {
+        return '<div class="faq-edit-row">' +
+          '<label class="field"><span>질문</span><input type="text" data-faq-q maxlength="120" value="' + esc(f.q) + '"></label>' +
+          '<label class="field"><span>답변</span><textarea rows="2" data-faq-a maxlength="600">' + esc(f.a) + '</textarea></label>' +
+          '<button class="link-btn danger" type="button" data-faq-remove>이 질문 빼기</button>' +
+        '</div>';
+      }).join('') + '</div>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-faq-add>+ FAQ 추가</button>' +
+    '</div>';
+
+    html += '<div class="admin-section"><h3>🕰️ 발자취 타임라인 <span class="admin-count">' + tl.length + '개</span></h3>' +
+      '<p class="admin-hint">모임소개 화면에 최신순으로 보여. 연도·월은 2026-01 처럼 적어 줘.</p>' +
+      '<div class="admin-list">' + (tl.length ? tl.map(timelineAdminRow).join('') : '<p class="admin-empty">아직 이정표가 없어.</p>') + '</div>' +
+      '<div class="about-actions"><button class="btn btn-red btn-sm" type="button" data-tl-add>+ 새 이정표</button></div>' +
+    '</div>';
+
+    html += '<div class="about-actions"><button class="btn btn-red btn-block" type="button" data-public-save>대외 설정 저장 (FAQ · 임팩트)</button></div>';
+    return html;
+  }
+
+  function collectFaqEdit() {
+    return $$('#faqEditList .faq-edit-row').map(function (row) {
+      var qEl = row.querySelector('[data-faq-q]');
+      var aEl = row.querySelector('[data-faq-a]');
+      return { q: qEl ? qEl.value : '', a: aEl ? aEl.value : '' };
+    });
+  }
+
+  function savePublicSettings() {
+    var faqs = collectFaqEdit();
+    var payload = {
+      faqs: faqs,
+      impactBase: {
+        hours: Number($('#impactBaseHours') ? $('#impactBaseHours').value : 0) || 0,
+        activities: Number($('#impactBaseActivities') ? $('#impactBaseActivities').value : 0) || 0,
+        partners: Number($('#impactBasePartners') ? $('#impactBasePartners').value : 0) || 0
+      }
+    };
+    return api('/api/admin/public-settings', { method: 'PUT', body: payload })
+      .then(function (res) {
+        if (res.faqs) state.faqs = res.faqs;
+        if (res.timelines) state.timelines = res.timelines;
+        if (res.impact) state.impact = res.impact;
+        faqOpen = 0;
+        renderAll();
+        toast('대외 설정을 저장했어.');
+      })
+      .catch(function (err) { toast(err.message); });
+  }
+
+  function openTimelineForm(item) {
+    var editing = !!item;
+    var t = item || {};
+    openFormModal({
+      title: editing ? '발자취 이정표 수정' : '새 이정표 추가',
+      sub: '모임소개 화면에 연대기로 보여.',
+      submitLabel: editing ? '수정 저장' : '이정표 추가',
+      fields: [
+        { name: 'ym', label: '연도·월', value: t.ym || '', maxlength: 7, placeholder: '예: 2026-03', help: 'YYYY-MM 또는 YYYY' },
+        { name: 'title', label: '제목', value: t.title || '', maxlength: 80, placeholder: '예: 첫 보호소 정기 봉사' },
+        { name: 'description', label: '한 줄 설명', type: 'textarea', rows: 2, value: t.description || '', placeholder: '그날의 이야기를 한 줄로' },
+        { name: 'icon', label: '아이콘', value: t.icon || '🐾', maxlength: 4, placeholder: '🐾' }
+      ],
+      onSubmit: function (data) {
+        var payload = { ym: data.ym, title: data.title, description: data.description, icon: data.icon };
+        var path = editing ? '/api/admin/timelines/' + encodeURIComponent(t.id) : '/api/admin/timelines';
+        return api(path, { method: editing ? 'PATCH' : 'POST', body: payload }).then(function (res) {
+          if (res.timelines) state.timelines = res.timelines;
+          closeFormModal();
+          renderTimeline();
+          renderAdminScreen();
+          toast(editing ? '이정표를 수정했어.' : '이정표를 추가했어.');
+        });
+      }
+    });
+  }
+
+  function deleteTimeline(id) {
+    var t = (state.timelines || []).filter(function (x) { return x.id === id; })[0];
+    openConfirm({
+      emoji: '🕰️',
+      title: (t ? t.title : '이') + ' 이정표를 삭제할까?',
+      text: '모임소개 발자취에서 빠져. 되돌릴 수 없어.',
+      okLabel: '삭제',
+      onOk: function () {
+        return api('/api/admin/timelines/' + encodeURIComponent(id), { method: 'DELETE' })
+          .then(function (res) {
+            if (res.timelines) state.timelines = res.timelines;
+            closeConfirm();
+            renderTimeline();
+            renderAdminScreen();
+            toast('이정표를 삭제했어.');
+          })
+          .catch(function (err) { toast(err.message); });
+      }
+    });
   }
 
   /* ---------- 관리자 폼 모달 ---------- */
@@ -2588,6 +2994,52 @@
     });
   }
 
+  /* 대외용 간편 문의 접수 (비로그인) */
+  function submitInquiry(form) {
+    var errEl = $('#inquiryError');
+    var btn = $('#inquirySubmit');
+    var data = collectForm(form);
+    var showErr = function (msg) {
+      if (!errEl) return;
+      errEl.textContent = msg;
+      errEl.hidden = false;
+    };
+    if (errEl) { errEl.hidden = true; errEl.textContent = ''; }
+    if (!String(data.name || '').trim()) return showErr('이름이나 닉네임을 적어 줘.');
+    if (String(data.contact || '').trim().length < 3) return showErr('답장받을 수 있는 연락 수단을 적어 줘.');
+    if (String(data.message || '').trim().length < 5) return showErr('문의 내용을 5자 이상 적어 줘.');
+    if (!data.agreed) return showErr('개인정보 수집·이용에 동의해 줘.');
+
+    if (btn) { btn.disabled = true; btn.textContent = '보내는 중…'; }
+    api('/api/public/inquiries', {
+      method: 'POST',
+      body: {
+        name: data.name,
+        contact: data.contact,
+        message: data.message,
+        agreed: true,
+        website: data.website || ''
+      }
+    }).then(function (res) {
+      var formEl = $('#inquiryForm');
+      var doneEl = $('#inquiryDone');
+      if (formEl) formEl.hidden = true;
+      if (doneEl) {
+        doneEl.hidden = false;
+        doneEl.innerHTML = '<span class="inq-done-emoji" aria-hidden="true">💌</span>' +
+          '<h3>문의를 접수했어!</h3>' +
+          '<p>' + esc((res && res.message) || '확인하고 답장할게.') + '</p>' +
+          '<button class="btn btn-ghost btn-sm" type="button" data-action="inquiry-again">한 번 더 남기기</button>';
+      }
+      form.reset();
+      if (doneEl) doneEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }).catch(function (err) {
+      showErr((err && err.message) || '문의를 보내지 못했어. 잠시 뒤 다시 해 줘.');
+    }).then(function () {
+      if (btn) { btn.disabled = false; btn.textContent = '문의 남기기'; }
+    });
+  }
+
   /* ----------------------------- 이벤트 ----------------------------- */
   document.addEventListener('click', function (e) {
     var memberTabBtn = e.target.closest('[data-member-tab]');
@@ -2609,6 +3061,22 @@
     var authTab = e.target.closest('[data-auth-tab]');
     if (authTab) { switchAuthTab(authTab.getAttribute('data-auth-tab')); return; }
 
+    /* ---------- 대외용: FAQ · 미니 가이드 ---------- */
+    var faqBtn = e.target.closest('[data-faq]');
+    if (faqBtn) {
+      var faqIdx = parseInt(faqBtn.getAttribute('data-faq'), 10);
+      faqOpen = faqOpen === faqIdx ? -1 : faqIdx;
+      renderFaq();
+      return;
+    }
+
+    var guideBtn = e.target.closest('[data-guide]');
+    if (guideBtn) {
+      guideOpen = parseInt(guideBtn.getAttribute('data-guide'), 10) || 0;
+      renderGuide();
+      return;
+    }
+
     var actionEl = e.target.closest('[data-action]');
     if (actionEl) {
       var action = actionEl.getAttribute('data-action');
@@ -2624,6 +3092,18 @@
       if (action === 'close-confirm') { closeConfirm(); return; }
       if (action === 'about-reset') { resetAboutForm(); return; }
       if (action === 'quiz-again') { quiz.start(); return; }
+      if (action === 'guide-quiz') {
+        var stage = $('#quizStage');
+        if (stage) { stage.hidden = false; stage.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        return;
+      }
+      if (action === 'inquiry-again') {
+        var doneBox = $('#inquiryDone');
+        if (doneBox) { doneBox.hidden = true; doneBox.innerHTML = ''; }
+        var iqForm = $('#inquiryForm');
+        if (iqForm) { iqForm.hidden = false; iqForm.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        return;
+      }
       if (action === 'download-quiz') {
         if (!quiz.resultCrew) return;
         drawResultCard(quiz.resultCrew, quiz.scores).then(function (canvas) {
@@ -2907,6 +3387,59 @@
       return;
     }
 
+    /* ---------- 관리자: 문의함 · 대외 설정 ---------- */
+    var inqReload = e.target.closest('[data-inq-reload]');
+    if (inqReload) { adminState.inquiries = null; loadAdminInquiries(); return; }
+
+    var inqSave = e.target.closest('[data-inq-save]');
+    if (inqSave) { saveInquiryNote(inqSave.getAttribute('data-inq-save')); return; }
+
+    var inqToggle = e.target.closest('[data-inq-toggle]');
+    if (inqToggle) { toggleInquiry(inqToggle.getAttribute('data-inq-toggle')); return; }
+
+    var inqDel = e.target.closest('[data-inq-del]');
+    if (inqDel) { deleteInquiry(inqDel.getAttribute('data-inq-del')); return; }
+
+    var tlAdd = e.target.closest('[data-tl-add]');
+    if (tlAdd) { openTimelineForm(null); return; }
+
+    var tlEdit = e.target.closest('[data-tl-edit]');
+    if (tlEdit) {
+      var tlId = tlEdit.getAttribute('data-tl-edit');
+      var tlItem = (state.timelines || []).filter(function (x) { return x.id === tlId; })[0];
+      if (tlItem) openTimelineForm(tlItem);
+      return;
+    }
+
+    var tlDel = e.target.closest('[data-tl-del]');
+    if (tlDel) { deleteTimeline(tlDel.getAttribute('data-tl-del')); return; }
+
+    var faqAdd = e.target.closest('[data-faq-add]');
+    if (faqAdd) {
+      var listEl = $('#faqEditList');
+      if (listEl) {
+        var row = document.createElement('div');
+        row.className = 'faq-edit-row';
+        row.innerHTML = '<label class="field"><span>질문</span><input type="text" data-faq-q maxlength="120" placeholder="예: 주차는 어디에 하나요?"></label>' +
+          '<label class="field"><span>답변</span><textarea rows="2" data-faq-a maxlength="600" placeholder="답변을 적어 줘"></textarea></label>' +
+          '<button class="link-btn danger" type="button" data-faq-remove>이 질문 빼기</button>';
+        listEl.appendChild(row);
+        var firstInput = row.querySelector('[data-faq-q]');
+        if (firstInput) firstInput.focus();
+      }
+      return;
+    }
+
+    var faqRemove = e.target.closest('[data-faq-remove]');
+    if (faqRemove) {
+      var faqRow = faqRemove.closest('.faq-edit-row');
+      if (faqRow) faqRow.parentNode.removeChild(faqRow);
+      return;
+    }
+
+    var publicSave = e.target.closest('[data-public-save]');
+    if (publicSave) { savePublicSettings(); return; }
+
     var confirmOk = e.target.closest('#confirmOk');
     if (confirmOk) {
       if (confirmHandler) {
@@ -3008,6 +3541,12 @@
       return;
     }
 
+    if (e.target.id === 'inquiryForm') {
+      e.preventDefault();
+      submitInquiry(e.target);
+      return;
+    }
+
     if (e.target.id === 'aboutForm') {
       e.preventDefault();
       saveAboutForm(e.target);
@@ -3034,6 +3573,7 @@
     renderHeroCrew();
     renderIntroCrew();
     renderTopbar();
+    renderGuide();
     firstLoadNotice();
 
     refresh()
