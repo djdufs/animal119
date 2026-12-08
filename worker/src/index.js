@@ -523,7 +523,8 @@ async function handleAdminMemberCreate(request, env) {
   const id = newId('m');
   const role = str(body.role, 20) || '일반 대원';
   const crew = CREWS.includes(body.crew) ? body.crew : 'chick';
-  const isAdmin = body.admin ? 1 : 0;
+  /* 대표·운영진은 관리자 권한을 자동으로 갖고, 일반 대원은 관리자 권한이 없다. */
+  const isAdmin = ADMIN_ROLES.indexOf(role) !== -1 ? 1 : 0;
   const status = STATUSES.includes(body.status) ? body.status : 'active';
   const memo = str(body.memo, 200);
   const joins = clampInt(body.joins, 0, 0, 9999);
