@@ -598,32 +598,127 @@
     }
   }
 
-  /* ----------------------------- 렌더: 봉사 일정 ----------------------------- */
+  /* ----------------------------- 일정 유형 / 월간 캘린더 ----------------------------- */
+  var SCHEDULE_KINDS = ['봉사', '기획회의', '정기모임', '교육/기타'];
+  var KIND_META = {
+    '봉사': { icon: '🐾', cls: 'kind-vol' },
+    '기획회의': { icon: '📝', cls: 'kind-meet' },
+    '정기모임': { icon: '🎉', cls: 'kind-gather' },
+    '교육/기타': { icon: '📚', cls: 'kind-edu' }
+  };
+  var calState = { y: null, m: null, selected: null };
+
+  function kindMeta(kind) { return KIND_META[kind] || KIND_META['봉사']; }
+  function calendarInit() {
+    if (calState.y == null) {
+      var now = new Date();
+      calState.y = now.getFullYear();
+      calState.m = now.getMonth();
+    }
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function isoOf(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
+  function todayIso() { return isoOf(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()); }
+
+  function calendarHtml() {
+    calendarInit();
+    var y = calState.y, m = calState.m;
+    var first = new Date(y, m, 1);
+    var startDow = first.getDay();
+    var days = new Date(y, m + 1, 0).getDate();
+    var byDate = {};
+    state.schedules.forEach(function (s) {
+      if (!byDate[s.date]) byDate[s.date] = [];
+      byDate[s.date].push(s);
+    });
+    var cells = [];
+    for (var i = 0; i < startDow; i++) cells.push('<span class="cal-day is-empty" aria-hidden="true"></span>');
+    var today = todayIso();
+    for (var d = 1; d <= days; d++) {
+      var iso = isoOf(y, m, d);
+      var list = byDate[iso] || [];
+      var dots = list.slice(0, 3).map(function (s) {
+        return '<i class="cal-dot ' + kindMeta(s.kind).cls + '"></i>';
+      }).join('');
+      var cls = 'cal-day' + (iso === today ? ' is-today' : '') + (iso === calState.selected ? ' is-selected' : '') + (list.length ? ' has-event' : '');
+      cells.push('<button class="' + cls + '" type="button" data-cal-day="' + iso + '" aria-label="' + (m + 1) + '월 ' + d + '일' + (list.length ? ' 일정 ' + list.length + '건' : '') + '">' +
+        '<span class="cal-num">' + d + '</span><span class="cal-dots">' + dots + '</span></button>');
+    }
+    var monthCount = state.schedules.filter(function (s) {
+      return s.date.slice(0, 7) === y + '-' + pad2(m + 1);
+    }).length;
+    return '<div class="card cal-card">' +
+      '<div class="cal-head">' +
+        '<button class="cal-nav" type="button" data-cal-nav="-1" aria-label="이전 달">‹</button>' +
+        '<div class="cal-title"><strong>' + y + '년 ' + (m + 1) + '월</strong><span>일정 ' + monthCount + '건</span></div>' +
+        '<button class="cal-nav" type="button" data-cal-nav="1" aria-label="다음 달">›</button>' +
+      '</div>' +
+      '<div class="cal-grid">' +
+        ['일', '월', '화', '수', '목', '금', '토'].map(function (w, i) {
+          return '<span class="cal-dow' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + w + '</span>';
+        }).join('') + cells.join('') +
+      '</div>' +
+      '<div class="cal-legend">' + SCHEDULE_KINDS.map(function (k) {
+        return '<span><i class="cal-dot ' + kindMeta(k).cls + '"></i>' + k + '</span>';
+      }).join('') + '</div>' +
+    '</div>';
+  }
+
+  function shiftCalendarMonth(delta) {
+    calendarInit();
+    var m = calState.m + delta;
+    calState.y += Math.floor(m / 12);
+    calState.m = ((m % 12) + 12) % 12;
+    calState.selected = null;
+    rerenderCalendars();
+  }
+
+  function selectCalendarDay(iso) {
+    calendarInit();
+    calState.selected = calState.selected === iso ? null : iso;
+    if (calState.selected) {
+      var parts = iso.split('-');
+      calState.y = parseInt(parts[0], 10);
+      calState.m = parseInt(parts[1], 10) - 1;
+    }
+    rerenderCalendars();
+  }
+
+  function rerenderCalendars() {
+    if (memberTab === 'volunteer' && currentUser()) renderSchedules();
+    if (isAdmin() && adminState.tab === 'schedules') renderAdminPanel();
+  }
+
   function scheduleCard(sched) {
     var me = currentUser();
     var count = signupCount(sched);
     var pct = Math.min(100, Math.round(count / sched.capacity * 100));
     var full = count >= sched.capacity;
     var signed = me ? isSignedUp(sched.id) : false;
+    var km = kindMeta(sched.kind);
+    var past = sched.date < todayIso();
     var action;
     if (me) {
       action = signed
         ? '<button class="btn btn-cream btn-sm" type="button" data-signup="' + sched.id + '">참여 취소</button>' +
           '<span class="signup-state">신청 완료 · 카풀에서 만나!</span>'
-        : '<button class="btn btn-red btn-sm" type="button" data-signup="' + sched.id + '"' + (full ? ' disabled aria-disabled="true"' : '') + '>' +
-          (full ? '정원 마감' : '참여 신청') + '</button>';
+        : '<button class="btn btn-red btn-sm" type="button" data-signup="' + sched.id + '"' + (full || past ? ' disabled aria-disabled="true"' : '') + '>' +
+          (past ? '지난 일정' : (full ? '정원 마감' : '참여 신청')) + '</button>';
     } else {
       action = '<button class="btn btn-yellow btn-sm" type="button" data-action="open-login">로그인하고 신청하기</button>';
     }
-    return '<article class="card schedule-card" id="sched-' + sched.id + '">' +
+    return '<article class="card schedule-card' + (past ? ' is-past' : '') + '" id="sched-' + sched.id + '">' +
       '<div class="schedule-top">' +
         '<div class="date-badge"><span class="d">' + parseDate(sched.date).getDate() + '</span><span class="m">' + (parseDate(sched.date).getMonth() + 1) + '월</span></div>' +
         '<div class="schedule-title">' +
           '<h3>' + esc(sched.title) + '</h3>' +
           '<p class="place">' + dateLabel(sched.date) + ' ' + esc(sched.time) + ' · ' + esc(sched.place) + '</p>' +
           '<div class="schedule-tags">' +
-            '<span class="tag tag-soft">' + dday(sched.date) + '</span>' +
-            '<span class="tag tag-soft">신청 마감 ' + dateLabel(sched.deadline) + '</span>' +
+            '<span class="tag tag-kind ' + km.cls + '">' + km.icon + ' ' + esc(sched.kind || '봉사') + '</span>' +
+            '<span class="tag tag-soft">' + (sched.hours == null ? 4 : sched.hours) + '시간</span>' +
+            (sched.attended ? '<span class="tag tag-mint">✅ 출석 완료</span>' : '') +
+            '<span class="tag tag-soft">' + (past ? '지난 일정' : dday(sched.date)) + '</span>' +
+            (past ? '' : '<span class="tag tag-soft">신청 마감 ' + dateLabel(sched.deadline) + '</span>') +
             (full ? '<span class="tag tag-red">마감 임박</span>' : '') +
           '</div>' +
         '</div>' +
@@ -644,16 +739,31 @@
   function renderSchedules() {
     var box = $('#memberScheduleList');
     if (!box) return;
-    var list = state.schedules.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+    calendarInit();
+    var all = state.schedules.slice();
+    var list = calState.selected
+      ? all.filter(function (s) { return s.date === calState.selected; })
+      : all.slice().sort(function (a, b) {
+          var today = todayIso();
+          var aPast = a.date < today, bPast = b.date < today;
+          if (aPast !== bPast) return aPast ? 1 : -1;   // 다가오는 일정 먼저, 지난 일정 뒤
+          return aPast ? (a.date < b.date ? 1 : -1) : (a.date < b.date ? -1 : 1);
+        });
+    var head = calendarHtml();
+    var listHead = '<div class="sched-list-head">' +
+      '<h3>' + (calState.selected ? dateLabel(calState.selected) + ' 일정' : '전체 일정') + '</h3>' +
+      '<span class="admin-count">' + list.length + '건</span>' +
+      (calState.selected ? '<button class="link-btn" type="button" data-cal-clear>전체 보기</button>' : '') +
+      '</div>';
     if (!list.length) {
-      box.innerHTML = '<div class="card empty-card">' +
+      box.innerHTML = head + listHead + '<div class="card empty-card">' +
         '<span class="empty-emoji" aria-hidden="true">🐾</span>' +
-        '<h3>새 봉사 일정을 준비 중이야</h3>' +
-        '<p>다음 달 보호소 봉사가 정해지면 여기에서 바로 신청할 수 있어.<br>문의는 인스타그램 DM으로 부탁해.</p>' +
+        '<h3>' + (calState.selected ? '이 날은 일정이 없어' : '아직 등록된 일정이 없어') + '</h3>' +
+        '<p>' + (calState.selected ? '다른 날짜를 눌러 봐.' : '새 일정이 올라오면 여기에서 바로 신청할 수 있어.') + '</p>' +
       '</div>';
       return;
     }
-    box.innerHTML = list.map(scheduleCard).join('');
+    box.innerHTML = head + listHead + list.map(scheduleCard).join('');
   }
 
   /* ----------------------------- 렌더: 앨범 ----------------------------- */
@@ -692,7 +802,7 @@
     $('#archiveGrid').innerHTML = list.map(function (a) {
       var c = crewOf(a.crew);
       var keys = photoKeysOf(a);
-      var first = keys[0];
+      var first = a.photoKey && keys.indexOf(a.photoKey) !== -1 ? a.photoKey : keys[0];
       var photo = first
         ? '<img class="photo" src="' + photoSrc(first) + '" alt="' + esc(a.title) + ' 활동 사진" loading="lazy">'
         : '<img src="' + c.img + '" alt="" loading="lazy">';
@@ -1126,7 +1236,7 @@
   var memberTab = 'notebook';
   var MEMBER_TABS = [
     { id: 'notebook', icon: '📔', label: '내 수첩' },
-    { id: 'volunteer', icon: '📅', label: '봉사 일정' },
+    { id: 'volunteer', icon: '📅', label: '일정 캘린더' },
     { id: 'ledger', icon: '💰', label: '회비 통장' }
   ];
 
@@ -1275,7 +1385,7 @@
       body.innerHTML = '<div class="card locked-card">' +
         '<img src="assets/mascot-logo.png" alt="">' +
         '<h3>대원 공간은 로그인 후에 열려</h3>' +
-        '<p>대원 여권, 출동 도장판, 봉사 일정 신청, 투명 회비 통장을<br>『대원 공간』에서 확인할 수 있어.</p>' +
+        '<p>대원 여권, 출동 도장판, 일정 캘린더, 투명 회비 통장을<br>『대원 공간』에서 확인할 수 있어.</p>' +
         '<button class="btn btn-red" type="button" data-action="open-login">대원 로그인</button>' +
       '</div>';
       return;
@@ -1287,7 +1397,7 @@
     var adminEntry = me.admin
       ? '<button class="admin-entry-card" type="button" data-view="admin">' +
           '<span class="aec-icon" aria-hidden="true">🛠️</span>' +
-          '<span class="aec-text"><strong>관리자 화면</strong><small>계정 · 봉사 · 회비 · 앨범 · 모임소개 관리</small></span>' +
+          '<span class="aec-text"><strong>관리자 화면</strong><small>계정 · 일정 · 회비 · 앨범 · 모임소개 관리</small></span>' +
           '<span class="aec-arrow" aria-hidden="true">→</span>' +
         '</button>'
       : '';
@@ -1334,7 +1444,7 @@
   var CATEGORY_OPTIONS = ['보호소 봉사', '산책', '캠페인', '교육', '후원', '기타'];
   var KIND_OPTIONS = ['회비', '후원', '지출', '물품'];
 
-  var adminState = { tab: 'members', openSignups: null, openMember: null, loadingSchedules: false };
+  var adminState = { tab: 'members', openSignups: null, openAttendance: null, openMember: null, loadingSchedules: false };
 
   function pendingMembers() {
     return state.members.filter(function (m) { return m.status === 'pending'; });
@@ -1365,7 +1475,7 @@
     }
     var tabs = [
       { id: 'members', label: '👥 계정 관리' },
-      { id: 'schedules', label: '📅 봉사 관리' },
+      { id: 'schedules', label: '📅 일정 관리' },
       { id: 'ledger', label: '💰 회비·정산' },
       { id: 'archive', label: '📸 앨범 관리' },
       { id: 'about', label: '📝 모임소개' }
@@ -1460,43 +1570,72 @@
     '</div>';
   }
 
-  /* ---------- 📅 봉사 관리 ---------- */
+  /* ---------- 📅 일정 관리 ---------- */
   function adminSchedulesHtml() {
-    var list = state.adminSchedules || state.schedules;
-    var html = '<div class="admin-toolbar">' +
-      '<h3>등록된 봉사 <span class="admin-count">' + list.length + '건</span></h3>' +
-      '<button class="btn btn-red btn-sm" type="button" data-admin-add="schedule">+ 새 봉사 일정</button>' +
+    var all = state.adminSchedules || state.schedules;
+    calendarInit();
+    var list = calState.selected ? all.filter(function (s) { return s.date === calState.selected; }) : all.slice();
+    var html = calendarHtml() +
+      '<div class="admin-toolbar">' +
+      '<h3>' + (calState.selected ? dateLabel(calState.selected) + ' 일정' : '등록된 일정') + ' <span class="admin-count">' + list.length + '건</span></h3>' +
+      '<button class="btn btn-red btn-sm" type="button" data-admin-add="schedule">+ 새 일정</button>' +
     '</div>';
+    if (calState.selected) {
+      html += '<p class="admin-hint"><button class="link-btn" type="button" data-cal-clear>← 전체 일정 보기</button></p>';
+    }
     if (!state.adminSchedules) {
-      html += '<p class="admin-hint">' + (adminState.loadingSchedules ? '신청자 명단을 불러오는 중…' : '신청자 명단을 불러오지 못했어.') + '</p>';
+      html += '<p class="admin-hint">' + (adminState.loadingSchedules ? '신청자·출석 명단을 불러오는 중…' : '신청자·출석 명단을 불러오지 못했어.') + '</p>';
     }
     html += '<div class="admin-list">' + list.map(adminScheduleCard).join('') + '</div>';
     if (!list.length && state.adminSchedules) {
-      html += '<p class="admin-empty">등록된 봉사 일정이 없어. 위의 <strong>+ 새 봉사 일정</strong>으로 추가해 줘.</p>';
+      html += '<p class="admin-empty">' + (calState.selected ? '이 날은 일정이 없어.' : '등록된 일정이 없어. 위의 <strong>+ 새 일정</strong>으로 추가해 줘.') + '</p>';
     }
     return html;
   }
 
   function adminScheduleCard(s) {
     var signups = s.signups || [];
+    var attendance = s.attendance || [];
     var open = adminState.openSignups === s.id;
+    var openAtt = adminState.openAttendance === s.id;
     var count = signupCount(s);
     var d = parseDate(s.date);
-    return '<div class="admin-item' + (open ? ' is-open' : '') + '">' +
+    var km = kindMeta(s.kind);
+    return '<div class="admin-item' + (open ? ' is-open' : '') + (openAtt ? ' is-open' : '') + '">' +
       '<div class="ai-top">' +
         '<div class="date-badge sm"><span class="d">' + d.getDate() + '</span><span class="m">' + (d.getMonth() + 1) + '월</span></div>' +
         '<div class="ai-info">' +
-          '<div class="m-name">' + esc(s.title) + '</div>' +
-          '<div class="m-meta">' + dateLabel(s.date) + ' ' + esc(s.time) + ' · ' + esc(s.place) + '</div>' +
-          '<div class="m-meta">신청 ' + count + '/' + s.capacity + '명 · ' + dday(s.date) + ' · 마감 ' + dateLabel(s.deadline) + '</div>' +
+          '<div class="m-name">' + esc(s.title) + ' <span class="tag tag-kind ' + km.cls + '">' + km.icon + ' ' + esc(s.kind || '봉사') + '</span></div>' +
+          '<div class="m-meta">' + dateLabel(s.date) + ' ' + esc(s.time) + ' · ' + esc(s.place) + ' · ' + (s.hours == null ? 4 : s.hours) + '시간</div>' +
+          '<div class="m-meta">신청 ' + count + '/' + s.capacity + '명 · 출석 ' + attendance.length + '명 · ' + dday(s.date) + ' · 마감 ' + dateLabel(s.deadline) + '</div>' +
         '</div>' +
       '</div>' +
       '<div class="ai-actions">' +
+        '<button class="btn btn-mint btn-xs" type="button" data-sched-attend="' + s.id + '">출석 체크 (' + attendance.length + '명)</button>' +
         '<button class="btn btn-cream btn-xs" type="button" data-sched-signups="' + s.id + '">신청자 보기 (' + signups.length + '/' + s.capacity + ')</button>' +
         '<button class="link-btn" type="button" data-sched-edit="' + s.id + '">수정</button>' +
         '<button class="link-btn danger" type="button" data-sched-del="' + s.id + '">삭제</button>' +
       '</div>' +
       (open ? signupPanel(s, signups) : '') +
+      (openAtt ? attendancePanel(s, attendance) : '') +
+    '</div>';
+  }
+
+  function attendancePanel(s, attendance) {
+    var attIds = attendance.map(function (a) { return a.memberId; });
+    var members = state.members.filter(function (m) { return m.status === 'active'; });
+    var hours = s.hours == null ? 4 : s.hours;
+    return '<div class="signup-panel attend-panel">' +
+      '<p class="admin-hint">체크하면 그 대원의 참여 횟수 +1 · 봉사 시간 +' + hours + '시간이 자동으로 더해져. 해제하면 되돌려져.</p>' +
+      '<div class="attend-list">' + members.map(function (m) {
+        var on = attIds.indexOf(m.id) !== -1;
+        return '<label class="attend-row' + (on ? ' is-on' : '') + '">' +
+          '<input type="checkbox" data-attend-check="' + s.id + '|' + m.id + '"' + (on ? ' checked' : '') + '>' +
+          '<span class="ar-name">' + esc(m.name) + (m.username ? ' <small>@' + esc(m.username) + '</small>' : '') + '</span>' +
+          '<span class="ar-meta">' + esc(m.role) + ' · ' + m.joins + '회 ' + m.hours + 'h</span>' +
+        '</label>';
+      }).join('') + '</div>' +
+      '<p class="admin-hint">출석 ' + attendance.length + '명 · 일정 시간 ' + hours + '시간</p>' +
     '</div>';
   }
 
@@ -1764,13 +1903,30 @@
     ];
     if (editing) fields.push({ name: 'status', label: '계정 상태', type: 'select', value: m.status || 'active', options: STATUS_OPTIONS });
     fields.push({ name: 'memo', label: '한 줄 메모', value: m.memo || '', maxlength: 80, placeholder: '선택' });
-    fields.push({ name: 'admin', label: '관리자 권한 주기', type: 'checkbox', value: !!m.admin });
+    fields.push({ name: 'admin', label: '관리자 권한 (대표·운영진 자동)', type: 'checkbox', value: !!m.admin });
 
     openFormModal({
       title: editing ? '대원 정보 수정' : '새 대원 추가',
       sub: editing ? (m.name + ' 대원의 정보를 고쳐.') : '이름·아이디·비밀번호만 있으면 바로 추가돼.',
       submitLabel: editing ? '수정 저장' : '대원 추가',
       fields: fields,
+      onReady: function () {
+        var roleSel = $('#entityFields [name="role"]');
+        var adminBox = $('#entityFields [name="admin"]');
+        if (!roleSel || !adminBox) return;
+        var sync = function () {
+          var isAdminRole = roleSel.value === '대표' || roleSel.value === '운영진';
+          adminBox.checked = isAdminRole;
+          adminBox.disabled = true;
+          var wrap = adminBox.closest('.check-field');
+          if (wrap) {
+            wrap.classList.toggle('is-on', isAdminRole);
+            wrap.title = isAdminRole ? '대표·운영진은 관리자 권한이 자동으로 켜져.' : '일반 대원은 관리자 권한이 없어.';
+          }
+        };
+        roleSel.addEventListener('change', sync);
+        sync();
+      },
       onSubmit: function (data) {
         var payload = {
           name: data.name, username: data.username, role: data.role, crew: data.crew,
@@ -1799,6 +1955,8 @@
       submitLabel: editing ? '수정 저장' : '일정 등록',
       fields: [
         { name: 'date', label: '날짜', type: 'date', value: s.date || '' },
+        { name: 'kind', label: '일정 유형', type: 'select', value: s.kind || '봉사', options: SCHEDULE_KINDS },
+        { name: 'hours', label: '소요 시간 (시간 단위)', type: 'number', min: 0, max: 24, step: 1, value: s.hours != null ? s.hours : 4, help: '출석 체크 때 대원 누적 봉사 시간에 이만큼 더해져.' },
         { name: 'time', label: '시간', value: s.time || '10:00~13:00', placeholder: '10:00~14:00' },
         { name: 'title', label: '일정 이름', value: s.title || '', placeholder: '예: 1월 정기 봉사' },
         { name: 'place', label: '장소', value: s.place || '', placeholder: '예: 해피독 보호소' },
@@ -1812,6 +1970,8 @@
       onSubmit: function (data) {
         var payload = {
           date: data.date,
+          kind: data.kind,
+          hours: Number(data.hours || 4),
           time: data.time,
           title: data.title,
           place: data.place,
@@ -1870,19 +2030,29 @@
   function openArchiveForm(item) {
     var editing = !!item;
     var a = item || {};
-    var picked = { existing: photoKeysOf(a).slice(), added: [] };
+    var picked = { existing: photoKeysOf(a).slice(), added: [], cover: null, seq: 0 };
+    picked.cover = a.photoKey && picked.existing.indexOf(a.photoKey) !== -1
+      ? 'k:' + a.photoKey
+      : (picked.existing[0] ? 'k:' + picked.existing[0] : null);
 
     function total() { return picked.existing.length + picked.added.length; }
+
+    function thumbHtml(idKey, src, isCover, delToken) {
+      return '<figure class="photo-thumb' + (isCover ? ' is-cover' : '') + '">' +
+        '<img src="' + src + '" alt="">' +
+        (isCover ? '<span class="photo-cover-badge">⭐ 대표</span>' : '') +
+        '<button type="button" class="photo-pick" data-photo-cover="' + idKey + '" aria-label="이 사진을 대표 사진으로 지정"></button>' +
+        '<button type="button" class="photo-del" data-photo-del="' + delToken + '" aria-label="사진 빼기">×</button>' +
+      '</figure>';
+    }
 
     function renderPicker() {
       var box = $('#photoThumbs');
       if (!box) return;
       var html = picked.existing.map(function (key, i) {
-        return '<figure class="photo-thumb"><img src="' + photoSrc(key) + '" alt="">' +
-          '<button type="button" class="photo-del" data-photo-del="e:' + i + '" aria-label="사진 빼기">×</button></figure>';
-      }).concat(picked.added.map(function (file, i) {
-        return '<figure class="photo-thumb"><img src="' + URL.createObjectURL(file) + '" alt="">' +
-          '<button type="button" class="photo-del" data-photo-del="a:' + i + '" aria-label="사진 빼기">×</button></figure>';
+        return thumbHtml('k:' + key, photoSrc(key), picked.cover === 'k:' + key, 'e:' + i);
+      }).concat(picked.added.map(function (item, i) {
+        return thumbHtml('a:' + item.id, URL.createObjectURL(item.file), picked.cover === 'a:' + item.id, 'a:' + i);
       }));
       box.innerHTML = html.join('');
       var cnt = $('#photoCount');
@@ -1896,12 +2066,38 @@
       if (files.length > room) toast('사진은 최대 ' + MAX_ARCHIVE_PHOTOS + '장까지 올릴 수 있어!');
       files.slice(0, Math.max(0, room)).forEach(function (f) {
         if (!/^image\//.test(f.type)) { toast('이미지 파일만 올릴 수 있어.'); return; }
-        picked.added.push(f);
+        picked.seq += 1;
+        picked.added.push({ file: f, id: 'p' + picked.seq });
       });
+      if (!picked.cover && total()) {
+        picked.cover = picked.existing.length ? 'k:' + picked.existing[0] : 'a:' + picked.added[0].id;
+      }
       renderPicker();
     }
 
-    archivePickHelper = { picked: picked, render: renderPicker };
+    function removePhoto(kind, idx) {
+      if (kind === 'e') {
+        var key = picked.existing[idx];
+        picked.existing.splice(idx, 1);
+        if (picked.cover === 'k:' + key) picked.cover = picked.existing[0] ? 'k:' + picked.existing[0] : null;
+      } else {
+        var item = picked.added[idx];
+        picked.added.splice(idx, 1);
+        if (item && picked.cover === 'a:' + item.id) picked.cover = null;
+      }
+      if (!picked.cover && total()) {
+        picked.cover = picked.existing.length ? 'k:' + picked.existing[0] : 'a:' + picked.added[0].id;
+      }
+      renderPicker();
+    }
+
+    function setCover(token) {
+      if (!token) return;
+      picked.cover = token;
+      renderPicker();
+    }
+
+    archivePickHelper = { picked: picked, render: renderPicker, remove: removePhoto, setCover: setCover };
 
     openFormModal({
       title: editing ? '추억앨범 수정' : '새 추억앨범 추가',
@@ -1931,13 +2127,22 @@
         }
       },
       onSubmit: function (data) {
-        var uploads = picked.added.map(function (f) { return uploadPhoto(f); });
+        var uploads = picked.added.map(function (item) { return uploadPhoto(item.file); });
         return Promise.all(uploads).then(function (keys) {
           var all = picked.existing.concat(keys);
+          var coverKey = null;
+          if (picked.cover && picked.cover.indexOf('k:') === 0) coverKey = picked.cover.slice(2);
+          else if (picked.cover && picked.cover.indexOf('a:') === 0) {
+            var wantId = picked.cover.slice(2);
+            var at = -1;
+            picked.added.forEach(function (item, i) { if (item.id === wantId) at = i; });
+            if (at >= 0) coverKey = keys[at];
+          }
+          if (!coverKey) coverKey = all[0] || null;
           var payload = {
             date: data.date, category: data.category, title: data.title,
             people: Number(data.people || 0), summary: data.summary,
-            photoKeys: all
+            photoKeys: all, coverKey: coverKey
           };
           var path = editing ? '/api/admin/archives/' + encodeURIComponent(a.id) : '/api/admin/archives';
           return api(path, { method: editing ? 'PATCH' : 'POST', body: payload });
@@ -1963,6 +2168,8 @@
     photoState.keys = keys;
     photoState.index = Math.max(0, Math.min(start || 0, keys.length - 1));
     $('#photoTitle').textContent = a.title;
+    $('#photoMeta').textContent = (a.category || '') + ' · ' + longDate(a.date) + ' · 대원 ' + a.people + '명 · 사진 ' + keys.length + '장';
+    $('#photoSummary').textContent = a.summary || '';
     renderPhotoModal();
     $('#photoModal').hidden = false;
   }
@@ -2117,6 +2324,41 @@
         toast(m.name + ' 대원 ' + (data.delta === -1 ? '출석 −1' : '출석 도장!') + ' (' + m.joins + '회 · ' + m.hours + '시간)');
       })
       .catch(function (err) { toast(err.message); });
+  }
+
+  /* 일정 출석 체크: 넣으면 참여 +1·시간 +, 빼면 되돌림 */
+  function toggleAttendance(scheduleId, memberId, present) {
+    api('/api/admin/schedules/' + encodeURIComponent(scheduleId) + '/attendance', {
+      method: 'POST', body: { memberId: memberId, present: !!present }
+    }).then(function (res) {
+      if (res.members) {
+        state.members = res.members;
+        if (state.me) {
+          var mine = res.members.filter(function (m) { return m.id === state.me.id; })[0];
+          if (mine) state.me = mine;
+        }
+      }
+      if (state.adminSchedules && res.attendance) {
+        state.adminSchedules = state.adminSchedules.map(function (s) {
+          if (s.id !== scheduleId) return s;
+          return Object.assign({}, s, { attendance: res.attendance, attendanceCount: res.attendance.length });
+        });
+      }
+      if (res.schedules) {
+        var map = {};
+        res.schedules.forEach(function (s) { map[s.id] = s; });
+        state.schedules = state.schedules.map(function (s) {
+          var fresh = map[s.id];
+          return fresh ? Object.assign({}, s, { attended: fresh.attended, attendanceCount: fresh.attendanceCount }) : s;
+        });
+      }
+      renderAdminPanel();
+      var m = memberById(memberId);
+      if (m) toast(m.name + ' · ' + (present ? '출석 체크! ' + m.joins + '회 ' + m.hours + '시간' : '출석을 해제했어. ' + m.joins + '회 ' + m.hours + '시간'));
+    }).catch(function (err) {
+      toast(err.message || '출석 체크를 바꾸지 못했어.');
+      renderAdminPanel();
+    });
   }
 
   function showAuthNotice(msg) {
@@ -2322,11 +2564,13 @@
       var token = photoDel.getAttribute('data-photo-del') || '';
       var kind = token.slice(0, 1);
       var idx = parseInt(token.slice(2), 10);
-      if (archivePickHelper) {
-        if (kind === 'e') archivePickHelper.picked.existing.splice(idx, 1);
-        else archivePickHelper.picked.added.splice(idx, 1);
-        archivePickHelper.render();
-      }
+      if (archivePickHelper) archivePickHelper.remove(kind, idx);
+      return;
+    }
+
+    var photoCover = e.target.closest('[data-photo-cover]');
+    if (photoCover) {
+      if (archivePickHelper) archivePickHelper.setCover(photoCover.getAttribute('data-photo-cover'));
       return;
     }
 
@@ -2441,9 +2685,28 @@
     if (schedSignups) {
       var ssId = schedSignups.getAttribute('data-sched-signups');
       adminState.openSignups = adminState.openSignups === ssId ? null : ssId;
+      adminState.openAttendance = null;
       renderAdminPanel();
       return;
     }
+
+    var schedAttend = e.target.closest('[data-sched-attend]');
+    if (schedAttend) {
+      var atId = schedAttend.getAttribute('data-sched-attend');
+      adminState.openAttendance = adminState.openAttendance === atId ? null : atId;
+      adminState.openSignups = null;
+      renderAdminPanel();
+      return;
+    }
+
+    var calNav = e.target.closest('[data-cal-nav]');
+    if (calNav) { shiftCalendarMonth(parseInt(calNav.getAttribute('data-cal-nav'), 10) || 0); return; }
+
+    var calDay = e.target.closest('[data-cal-day]');
+    if (calDay) { selectCalendarDay(calDay.getAttribute('data-cal-day')); return; }
+
+    var calClear = e.target.closest('[data-cal-clear]');
+    if (calClear) { calState.selected = null; rerenderCalendars(); return; }
 
     var signupAdd = e.target.closest('[data-signup-add]');
     if (signupAdd) {
@@ -2584,6 +2847,12 @@
 
   /* 회원가입 약관 동의: 전체 동의 ↔ 개별 체크 동기화 */
   document.addEventListener('change', function (e) {
+    var attEl = e.target.closest ? e.target.closest('[data-attend-check]') : null;
+    if (attEl) {
+      var pair = (attEl.getAttribute('data-attend-check') || '').split('|');
+      if (pair.length === 2) toggleAttendance(pair[0], pair[1], attEl.checked);
+      return;
+    }
     var id = e.target && e.target.id;
     if (id === 'agreeAll') {
       var on = !!e.target.checked;

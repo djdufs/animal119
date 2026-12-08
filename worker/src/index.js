@@ -17,6 +17,8 @@ const CREWS = ['chick', 'bichon', 'firefighter', 'hamster', 'calico'];
 const KINDS = ['회비', '후원', '지출', '물품'];
 const CATEGORIES = ['보호소 봉사', '산책', '캠페인', '교육', '후원', '기타'];
 const STATUSES = ['pending', 'active', 'rejected'];
+const SCHEDULE_KINDS = ['봉사', '기획회의', '정기모임', '교육/기타'];
+const ADMIN_ROLES = ['대표', '운영진'];
 
 /* 아이디·비밀번호 규칙 (프론트 안내 문구와 반드시 같게 유지) */
 const USERNAME_RE = /^[a-z0-9_]{4,20}$/;
@@ -125,6 +127,8 @@ function mapSchedule(row, extra = {}) {
     time: row.time,
     title: row.title,
     place: row.place,
+    kind: SCHEDULE_KINDS.includes(row.kind) ? row.kind : '봉사',
+    hours: row.hours == null ? 4 : row.hours,
     capacity: row.capacity,
     base: row.base,
     deadline: row.deadline || row.date,
@@ -133,6 +137,8 @@ function mapSchedule(row, extra = {}) {
     note: row.note || '',
     signupCount: extra.signupCount ?? row.base,
     signedUp: !!extra.signedUp,
+    attended: !!extra.attended,
+    attendanceCount: extra.attendanceCount || 0,
   };
 }
 function mapLedger(row) {
@@ -183,12 +189,34 @@ function mapSignup(row) {
 async function loadSchedules(env, memberId) {
   const { results } = await env.DB.prepare(
     `SELECT s.*, (SELECT COUNT(*) FROM signups g WHERE g.schedule_id = s.id) AS extra_count,
-            (SELECT COUNT(*) FROM signups g WHERE g.schedule_id = s.id AND g.member_id = ?1) AS mine
+            (SELECT COUNT(*) FROM signups g WHERE g.schedule_id = s.id AND g.member_id = ?1) AS mine,
+            (SELECT COUNT(*) FROM schedule_attendance a WHERE a.schedule_id = s.id) AS att_count,
+            (SELECT COUNT(*) FROM schedule_attendance a WHERE a.schedule_id = s.id AND a.member_id = ?1) AS mine_att
      FROM schedules s ORDER BY s.date ASC`
   ).bind(memberId || '').all();
   return (results || []).map((r) =>
-    mapSchedule(r, { signupCount: r.base + (r.extra_count || 0), signedUp: (r.mine || 0) > 0 })
+    mapSchedule(r, {
+      signupCount: r.base + (r.extra_count || 0),
+      signedUp: (r.mine || 0) > 0,
+      attended: (r.mine_att || 0) > 0,
+      attendanceCount: r.att_count || 0,
+    })
   );
+}
+async function loadAllAttendance(env) {
+  const { results } = await env.DB.prepare('SELECT schedule_id, member_id, hours FROM schedule_attendance ORDER BY created_at ASC').all();
+  const map = {};
+  (results || []).forEach((row) => {
+    if (!map[row.schedule_id]) map[row.schedule_id] = [];
+    map[row.schedule_id].push({ memberId: row.member_id, hours: row.hours });
+  });
+  return map;
+}
+async function loadAttendance(env, scheduleId) {
+  const { results } = await env.DB.prepare(
+    'SELECT a.member_id, a.hours, m.name, m.role FROM schedule_attendance a JOIN members m ON m.id = a.member_id WHERE a.schedule_id = ?1 ORDER BY a.created_at ASC'
+  ).bind(scheduleId).all();
+  return (results || []).map((r) => ({ memberId: r.member_id, hours: r.hours, name: r.name, role: r.role }));
 }
 async function loadArchives(env) {
   const { results } = await env.DB.prepare('SELECT * FROM archives ORDER BY date DESC').all();
@@ -535,13 +563,20 @@ async function handleAdminMemberUpdate(request, env, memberId) {
     sets.push('name = ?'); values.push(name);
   }
   if (has('role')) {
-    sets.push('role = ?'); values.push(str(body.role, 20) || '일반 대원');
+    const role = str(body.role, 20) || '일반 대원';
+    const nextAdmin = ADMIN_ROLES.indexOf(role) !== -1 ? 1 : 0;
+    if (target.is_admin && !nextAdmin) {
+      const cnt = await adminCount(env);
+      if (cnt <= 1) return fail('관리자가 한 명은 남아 있어야 해요. 다른 대원을 먼저 관리자로 지정해 주세요.', 409);
+    }
+    sets.push('role = ?'); values.push(role);
+    sets.push('is_admin = ?'); values.push(nextAdmin);
   }
   if (has('crew')) {
     if (!CREWS.includes(body.crew)) return fail('없는 크루예요.', 422);
     sets.push('crew = ?'); values.push(body.crew);
   }
-  if (has('admin')) {
+  if (has('admin') && !has('role')) {
     const isAdmin = body.admin ? 1 : 0;
     if (target.is_admin && !isAdmin) {
       const cnt = await adminCount(env);
@@ -636,9 +671,52 @@ async function handleAttendance(request, env) {
 async function handleAdminSchedules(request, env) {
   const guard = await requireAdmin(request, env);
   if (guard.error) return guard.error;
-  const [schedules, signups] = await Promise.all([loadSchedules(env, guard.me.id), loadAllSignups(env)]);
-  const withSignups = schedules.map((s) => ({ ...s, signups: signups[s.id] || [] }));
+  const [schedules, signups, attendance] = await Promise.all([
+    loadSchedules(env, guard.me.id), loadAllSignups(env), loadAllAttendance(env),
+  ]);
+  const withSignups = schedules.map((s) => ({
+    ...s, signups: signups[s.id] || [], attendance: attendance[s.id] || [],
+  }));
   return json({ schedules: withSignups });
+}
+
+/* 일정 참여(출석) 체크: 넣으면 joins +1·hours +일정시간, 빼면 그만큼 되돌린다. */
+async function handleAdminScheduleAttendance(request, env, scheduleId) {
+  const guard = await requireAdmin(request, env);
+  if (guard.error) return guard.error;
+  const body = await readJson(request);
+  const memberId = body && str(body.memberId, 40);
+  if (!memberId) return fail('대원을 골라 주세요.', 422);
+
+  const sched = await env.DB.prepare('SELECT * FROM schedules WHERE id = ?1').bind(scheduleId).first();
+  if (!sched) return fail('일정을 찾을 수 없어요.', 404);
+  const member = await env.DB.prepare('SELECT * FROM members WHERE id = ?1').bind(memberId).first();
+  if (!member) return fail('대원을 찾을 수 없어요.', 404);
+
+  const existing = await env.DB.prepare(
+    'SELECT * FROM schedule_attendance WHERE schedule_id = ?1 AND member_id = ?2'
+  ).bind(scheduleId, memberId).first();
+  const schedHours = sched.hours == null ? 4 : sched.hours;
+  const want = body && typeof body.present === 'boolean' ? body.present : !existing;
+
+  if (want && !existing) {
+    await env.DB.prepare(
+      'INSERT INTO schedule_attendance (schedule_id, member_id, hours) VALUES (?1, ?2, ?3)'
+    ).bind(scheduleId, memberId, schedHours).run();
+    await env.DB.prepare('UPDATE members SET joins = joins + 1, hours = hours + ?1 WHERE id = ?2')
+      .bind(schedHours, memberId).run();
+  } else if (!want && existing) {
+    await env.DB.prepare('DELETE FROM schedule_attendance WHERE schedule_id = ?1 AND member_id = ?2')
+      .bind(scheduleId, memberId).run();
+    await env.DB.prepare('UPDATE members SET joins = MAX(0, joins - 1), hours = MAX(0, hours - ?1) WHERE id = ?2')
+      .bind(existing.hours == null ? schedHours : existing.hours, memberId).run();
+  }
+
+  const [attendance, members, schedules] = await Promise.all([
+    loadAttendance(env, scheduleId), loadMembers(env), loadSchedules(env, guard.me.id),
+  ]);
+  const updated = schedules.find((s) => s.id === scheduleId) || null;
+  return json({ ok: true, present: want, attendance, members, schedule: updated, schedules });
 }
 
 async function handleAdminScheduleCreate(request, env) {
@@ -662,11 +740,13 @@ async function handleAdminScheduleCreate(request, env) {
     : ['편한 복장', '개인 물병'];
   const carpool = str(body.carpool, 200) || '추후 공지';
   const note = str(body.note, 300) || '대표가 새로 등록한 일정이에요.';
+  const kind = SCHEDULE_KINDS.includes(body.kind) ? body.kind : '봉사';
+  const hours = clampInt(body.hours, 4, 0, 24);
 
   await env.DB.prepare(
-    `INSERT INTO schedules (id, date, time, title, place, capacity, base, deadline, items, carpool, note)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`
-  ).bind(id, date, time, title, place, capacity, base, deadline, JSON.stringify(items), carpool, note).run();
+    `INSERT INTO schedules (id, date, time, title, place, capacity, base, deadline, items, carpool, note, kind, hours)
+     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`
+  ).bind(id, date, time, title, place, capacity, base, deadline, JSON.stringify(items), carpool, note, kind, hours).run();
 
   const schedules = await loadSchedules(env, guard.me.id);
   return json({ ok: true, id, schedules });
@@ -728,6 +808,11 @@ async function handleAdminScheduleUpdate(request, env, scheduleId) {
   }
   if (has('carpool')) { sets.push('carpool = ?'); values.push(str(body.carpool, 200)); }
   if (has('note')) { sets.push('note = ?'); values.push(str(body.note, 300)); }
+  if (has('kind')) {
+    if (!SCHEDULE_KINDS.includes(body.kind)) return fail('일정 유형을 확인해 주세요.', 422);
+    sets.push('kind = ?'); values.push(body.kind);
+  }
+  if (has('hours')) { sets.push('hours = ?'); values.push(clampInt(body.hours, target.hours == null ? 4 : target.hours, 0, 24)); }
 
   if (!sets.length) return fail('바꿀 내용이 없어요.', 422);
   await env.DB.prepare(`UPDATE schedules SET ${sets.join(', ')} WHERE id = ?`).bind(...values, scheduleId).run();
@@ -870,6 +955,8 @@ async function handleAdminArchiveCreate(request, env) {
   const id = newId('a');
   const keys = archiveKeysFromBody(body);
   if (keys.length > MAX_ARCHIVE_PHOTOS) return fail(`사진은 최대 ${MAX_ARCHIVE_PHOTOS}장까지 올릴 수 있어요.`, 400);
+  const wantCover = body.coverKey ? mediaKeyOf(body.coverKey) : '';
+  const coverKey = wantCover && keys.indexOf(wantCover) !== -1 ? wantCover : (keys[0] || null);
   await env.DB.prepare(
     `INSERT INTO archives (id, date, title, category, crew, people, summary, photo_key, photo_keys)
      VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)`
@@ -878,7 +965,7 @@ async function handleAdminArchiveCreate(request, env) {
     CATEGORIES.includes(body.category) ? body.category : (str(body.category, 30) || '보호소 봉사'),
     CREWS.includes(body.crew) ? body.crew : 'firefighter',
     clampInt(body.people, 0, 0, 500), str(body.summary, 400),
-    keys[0] || null, JSON.stringify(keys)
+    coverKey, JSON.stringify(keys)
   ).run();
   const archives = await loadArchives(env);
   return json({ ok: true, id, archives });
@@ -917,9 +1004,17 @@ async function handleAdminArchiveUpdate(request, env, archiveId) {
   if (has('photoKeys') || has('photos') || has('photoKey')) {
     const keys = archiveKeysFromBody(body);
     if (keys.length > MAX_ARCHIVE_PHOTOS) return fail(`사진은 최대 ${MAX_ARCHIVE_PHOTOS}장까지 올릴 수 있어요.`, 400);
-    sets.push('photo_key = ?'); values.push(keys[0] || null);
+    const wantCover = body.coverKey ? mediaKeyOf(body.coverKey) : '';
+    const coverKey = wantCover && keys.indexOf(wantCover) !== -1 ? wantCover : (keys[0] || null);
+    sets.push('photo_key = ?'); values.push(coverKey);
     sets.push('photo_keys = ?'); values.push(JSON.stringify(keys));
     removedKeys = archiveKeysOf(target).filter((k) => keys.indexOf(k) === -1);
+  } else if (has('coverKey')) {
+    const keys = archiveKeysOf(target);
+    const wantCover = mediaKeyOf(body.coverKey);
+    if (wantCover && keys.indexOf(wantCover) !== -1) {
+      sets.push('photo_key = ?'); values.push(wantCover);
+    }
   }
 
   if (!sets.length) return fail('바꿀 내용이 없어요.', 422);

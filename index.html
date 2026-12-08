@@ -34,11 +34,10 @@
   <div class="topbar-inner">
     <a class="brand" href="#home" data-view="home" aria-label="animal 119 마을 홈">
       <img src="assets/mascot-logo.png" alt="" width="44" height="44">
-      <span class="brand-text">animal 119<span class="brand-sub">마을</span></span>
+      <span class="brand-text">청년모임 애니멀119</span>
     </a>
     <div class="topbar-actions">
       <button class="btn btn-mint btn-sm admin-entry" id="adminButton" type="button" data-view="admin" hidden><span aria-hidden="true">🛠️</span>관리자</button>
-      <span class="online-dot" title="마을 운영 중"><i></i>운영 중</span>
       <button class="btn btn-ghost btn-sm btn-logout" id="logoutButton" type="button" data-action="logout" aria-label="로그아웃" title="로그아웃" hidden><span class="logout-icon" aria-hidden="true">🚪</span><span class="logout-text">로그아웃</span></button>
       <button class="btn btn-yellow btn-login" id="loginButton" type="button" data-action="open-login">대원 로그인</button>
     </div>
@@ -356,6 +355,8 @@
   <div class="modal-card lightbox-card" role="dialog" aria-modal="true" aria-labelledby="photoTitle">
     <button class="modal-close" type="button" data-action="close-photo" aria-label="닫기">✕</button>
     <h2 id="photoTitle" class="lb-title">추억앨범</h2>
+    <p class="lb-meta" id="photoMeta"></p>
+    <p class="lb-summary" id="photoSummary"></p>
     <div class="lb-stage">
       <button class="lb-nav prev" type="button" data-action="photo-prev" aria-label="이전 사진" hidden>‹</button>
       <img id="photoImg" src="" alt="활동 사진">

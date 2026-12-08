@@ -158,7 +158,7 @@ p{ margin:0; }
 }
 .brand{ display:flex; align-items:center; gap:9px; text-decoration:none; }
 .brand img{ width:38px; height:38px; object-fit:contain; filter:drop-shadow(0 3px 6px rgba(120,150,120,.16)); }
-.brand-text{ font-family:var(--font-round); font-size:20px; color:var(--ink); }
+.brand-text{ font-family:var(--font-round); font-size:20px; color:var(--ink); white-space:nowrap; }
 .brand-sub{
   font-family:var(--font); font-size:10.5px; font-weight:800; color:var(--meadow-deep);
   background:var(--meadow-mist); border-radius:999px; padding:2px 8px; margin-left:4px; vertical-align:2px;
@@ -576,8 +576,8 @@ p{ margin:0; }
   background:var(--paper-mint);
 }
 .archive-thumb img{ width:82px; height:82px; object-fit:cover; border-radius:50%; box-shadow:0 8px 18px rgba(84,116,86,.16); }
-.archive-thumb.has-photo img.photo{ width:100%; height:100%; border-radius:0; box-shadow:none; }
-.archive-thumb.has-photo{ height:168px; }
+.archive-thumb.has-photo img.photo{ width:100%; height:auto; max-height:420px; object-fit:contain; border-radius:0; box-shadow:none; display:block; }
+.archive-thumb.has-photo{ height:auto; min-height:120px; }
 .archive-thumb .thumb-tag{ position:absolute; left:12px; top:12px; background:rgba(255,255,255,.92); }
 .archive-body{ padding:14px 16px 16px; }
 .archive-body h3{ font-size:15px; }
@@ -1068,7 +1068,80 @@ body.admin-mode{ padding-bottom:0; }
 .confirm-card p{ font-size:12.5px; font-weight:500; color:var(--ink-soft); margin-top:8px; line-height:1.65; }
 .confirm-actions{ display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-top:18px; }
 
-/* ---------- toast ---------- */
+/* ==========================================================================
+   일정 캘린더 · 출석 체크
+   ========================================================================== */
+.cal-card{ padding:16px 14px 12px; margin-bottom:12px; }
+.cal-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.cal-title{ text-align:center; display:grid; gap:2px; }
+.cal-title strong{ font-family:var(--font-round); font-size:15px; color:var(--ink); }
+.cal-title span{ font-size:10.5px; font-weight:700; color:var(--ink-faint); }
+.cal-nav{
+  width:32px; height:32px; border-radius:50%; border:0; background:var(--paper-mint); color:var(--ink-soft);
+  font-size:17px; font-weight:800; display:grid; place-items:center;
+}
+.cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin-top:10px; }
+.cal-dow{ text-align:center; font-size:10.5px; font-weight:800; color:var(--ink-faint); padding:4px 0; }
+.cal-dow.sun{ color:#E47B7B; }
+.cal-dow.sat{ color:#6C8CD5; }
+.cal-day{
+  position:relative; aspect-ratio:1; border:0; border-radius:12px; background:transparent;
+  display:grid; place-items:center; align-content:center; gap:3px; padding:2px;
+}
+.cal-day.is-empty{ visibility:hidden; }
+.cal-day .cal-num{ font-size:12px; font-weight:700; color:var(--ink); }
+.cal-day.has-event{ background:var(--mint-mist); }
+.cal-day.is-today .cal-num{ color:var(--meadow-deep); font-weight:900; }
+.cal-day.is-today{ box-shadow:inset 0 0 0 1.5px rgba(126,193,104,.6); }
+.cal-day.is-selected{ background:linear-gradient(160deg,#9CD985,var(--meadow)); }
+.cal-day.is-selected .cal-num{ color:#fff; }
+.cal-dots{ display:flex; gap:2px; height:5px; align-items:center; }
+.cal-dot{ width:5px; height:5px; border-radius:50%; display:inline-block; background:var(--meadow); }
+.cal-dot.kind-vol{ background:#7EC168; }
+.cal-dot.kind-meet{ background:#6C8CD5; }
+.cal-dot.kind-gather{ background:#E8A34A; }
+.cal-dot.kind-edu{ background:#A87FC9; }
+.cal-day.is-selected .cal-dot{ background:#fff; }
+.cal-legend{ display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:10.5px; font-weight:600; color:var(--ink-faint); }
+.cal-legend span{ display:inline-flex; align-items:center; gap:4px; }
+
+.tag-kind{ background:#fff; color:var(--ink-soft); border:1px solid var(--hairline-2); }
+.tag-kind.kind-vol{ color:#4B7F3B; border-color:rgba(126,193,104,.5); }
+.tag-kind.kind-meet{ color:#3F5C9C; border-color:rgba(108,140,213,.5); }
+.tag-kind.kind-gather{ color:#A26A1E; border-color:rgba(232,163,74,.55); }
+.tag-kind.kind-edu{ color:#6C4E8E; border-color:rgba(168,127,201,.5); }
+
+.sched-list-head{ display:flex; align-items:center; gap:8px; margin:14px 2px 8px; }
+.sched-list-head h3{ font-size:14px; }
+.sched-list-head .link-btn{ margin-left:auto; }
+.schedule-card.is-past{ opacity:.78; }
+
+.attend-panel{ display:grid; gap:8px; }
+.attend-list{ display:grid; gap:6px; max-height:320px; overflow:auto; }
+.attend-row{
+  display:flex; align-items:center; gap:9px; background:#fff; border:1px solid var(--hairline-2);
+  border-radius:12px; padding:9px 11px; font-size:12.5px;
+}
+.attend-row input{ width:17px; height:17px; accent-color:var(--meadow); }
+.attend-row.is-on{ background:var(--mint-mist); border-color:rgba(126,193,104,.45); }
+.attend-row .ar-name{ font-weight:800; color:var(--ink); }
+.attend-row .ar-name small{ font-weight:600; color:var(--ink-faint); }
+.attend-row .ar-meta{ margin-left:auto; font-size:10.5px; font-weight:700; color:var(--ink-faint); }
+
+/* 앨범 대표 썸네일 지정 */
+.photo-thumb.is-cover{ border-color:var(--meadow); box-shadow:0 0 0 2px rgba(126,193,104,.45); }
+.photo-cover-badge{
+  position:absolute; left:3px; top:3px; background:rgba(255,255,255,.94); color:#4B7F3B;
+  font-size:9.5px; font-weight:900; border-radius:999px; padding:2px 6px;
+}
+.photo-thumb .photo-pick{ position:absolute; inset:0; border:0; background:transparent; padding:0; }
+.photo-thumb .photo-pick:focus-visible{ outline:2px solid var(--meadow); }
+.check-field.is-on{ background:var(--mint-mist); border-color:rgba(126,193,104,.5); }
+
+/* 앨범 상세 모달 */
+.lb-meta{ margin-top:4px; font-size:11px; font-weight:700; color:rgba(255,255,255,.75); text-align:center; }
+.lb-summary{ margin-top:8px; font-size:12px; font-weight:500; line-height:1.65; color:rgba(255,255,255,.82); }
+.lb-summary:empty{ display:none; }
 .toast{
   position:fixed; left:50%; bottom:26px; transform:translateX(-50%) translateY(10px);
   z-index:150; background:rgba(58,54,50,.94); color:#fff; font-size:13px; font-weight:600;
@@ -1143,6 +1216,11 @@ body.admin-mode{ padding-bottom:0; }
 /* ---------- 모바일: 하단 탭바 ---------- */
 @media (max-width:559px){
   /* 로그인 상태면 상단 헤더에서 바로 로그아웃 (스크롤 없이) */
+  .brand-text{ font-size:14px; }
+  .brand{ gap:7px; }
+  .brand img{ width:30px; height:30px; }
+  .admin-entry{ width:34px; height:34px; padding:0; border-radius:50%; font-size:0; }
+  .admin-entry span{ font-size:14px; }
   .btn-logout{
     display:inline-flex; width:34px; height:34px; padding:0; border-radius:50%;
     background:var(--paper-mint); color:var(--ink-soft);
