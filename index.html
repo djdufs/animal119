@@ -1,89 +1,304 @@
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <title>반려동물 동네지도 (카카오)</title>
-
-  <!-- ✅ 카카오 지도 SDK 로딩 (자동 로드 off) -->
-  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=c1f688a7391569a65a7c185f163783d3&autoload=false"></script>
-
-  <style>
-    #map {
-      width: 100%;
-      height: 90vh;
-    }
-    .marker-label {
-      background: white;
-      padding: 2px 6px;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      font-size: 12px;
-    }
-    #login-form {
-      margin: 20px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>animal 119 · 청년 자원봉사 & 반려문화 모임</title>
+<meta name="description" content="animal 119는 보호소 봉사와 반려문화 캠페인을 함께하는 청년 모임입니다. 봉사 일정, 추억 앨범, 펫티켓 퀴즈, 대원 여권까지 한 곳에서.">
+<meta name="theme-color" content="#BFE9F7">
+<meta property="og:title" content="animal 119 · 청년 자원봉사 & 반려문화 모임">
+<meta property="og:description" content="어서 와, animal 119 마을에! 보호소 봉사도, 펫티켓 퀴즈도, 대원 여권도 이 한 곳에서.">
+<meta property="og:image" content="assets/mascot-logo.png">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/favicon.png">
+<link rel="stylesheet" href="styles.css">
 </head>
-
 <body>
-  <h2>반려동물 동네지도 (카카오)</h2>
-  <div id="map"></div>
+<a class="skip-link" href="#main">본문으로 바로 가기</a>
 
-  <div id="login-form">
-    <h3>관리자 로그인</h3>
-    <input type="text" id="username" placeholder="ID">
-    <input type="password" id="password" placeholder="Password">
-    <button onclick="login()">로그인</button>
-    <div id="login-message"></div>
+<div class="sky" aria-hidden="true">
+  <span class="cloud cloud-1"></span>
+  <span class="cloud cloud-2"></span>
+  <span class="cloud cloud-3"></span>
+  <span class="sun"></span>
+</div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#home" data-view="home" aria-label="animal 119 마을 홈">
+      <img src="assets/mascot-logo.png" alt="" width="44" height="44">
+      <span class="brand-text">animal 119<span class="brand-sub">마을</span></span>
+    </a>
+    <div class="topbar-actions">
+      <span class="online-dot" title="마을 운영 중"><i></i>운영 중</span>
+      <button class="btn btn-yellow btn-login" id="loginButton" type="button" data-action="open-login">대원 로그인</button>
+    </div>
   </div>
+</header>
 
-  <script>
-    kakao.maps.load(() => {
-      const mapContainer = document.getElementById('map');
-      const mapOption = {
-        center: new kakao.maps.LatLng(37.59556, 126.946375),
-        level: 5
-      };
-      const map = new kakao.maps.Map(mapContainer, mapOption);
+<main id="main">
+  <!-- ============ HERO ============ -->
+  <section class="hero" id="home">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="kicker"><span>청년 자원봉사</span> · <span>반려문화</span></p>
+        <h1>어서 와,<br><em>animal 119</em> 마을에!</h1>
+        <p class="hero-desc">보호소 청소도, 산책도, 펫티켓 캠페인도.<br>마음을 쓰는 청년들이 모여 만든 작은 마을이야.</p>
+        <div class="hero-cta">
+          <button class="btn btn-red" type="button" data-view="quiz">펫티켓 퀴즈 시작</button>
+          <button class="btn btn-ghost" type="button" data-view="volunteer">다음 봉사 보기</button>
+        </div>
+        <p class="hero-note" id="heroNote">이번 주말 봉사 · 12/13(일) 인천 보호소</p>
+      </div>
+      <div class="hero-art">
+        <img class="hero-mascot" src="assets/mascot-logo.png" alt="소방관 헬멧을 쓴 흰 강아지 animal 119 마스코트">
+        <div class="crew-row" id="heroCrewRow" aria-label="animal 119 크루 캐릭터 5종"></div>
+      </div>
+    </div>
+    <div class="hill" aria-hidden="true">
+      <span class="hill-flower f1"></span>
+      <span class="hill-flower f2"></span>
+      <span class="hill-flower f3"></span>
+      <span class="hill-tree"></span>
+    </div>
+  </section>
 
-      fetch("https://animal119-api.vercel.app/api/places")
-        .then(res => res.json())
-        .then(places => {
-          places.forEach(place => {
-            const position = new kakao.maps.LatLng(place.lat, place.lng);
-            const marker = new kakao.maps.Marker({
-              map: map,
-              position: position
-            });
+  <!-- ============ NOOKPHONE NAV ============ -->
+  <nav class="nook-nav" aria-label="마을 메뉴">
+    <button class="nook-app" type="button" data-view="intro">
+      <span class="app-icon icon-intro" aria-hidden="true">🏡</span>
+      <span class="app-label">모임소개</span>
+    </button>
+    <button class="nook-app" type="button" data-view="volunteer">
+      <span class="app-icon icon-volunteer" aria-hidden="true">📅</span>
+      <span class="app-label">봉사안내</span>
+    </button>
+    <button class="nook-app" type="button" data-view="archive">
+      <span class="app-icon icon-archive" aria-hidden="true">📷</span>
+      <span class="app-label">추억앨범</span>
+    </button>
+    <button class="nook-app" type="button" data-view="quiz">
+      <span class="app-icon icon-quiz" aria-hidden="true">💬</span>
+      <span class="app-label">펫티켓 퀴즈</span>
+    </button>
+  </nav>
 
-            const iwContent = `<div class="marker-label"><strong>${place.name}</strong><br>${place.desc}</div>`;
-            const infowindow = new kakao.maps.InfoWindow({
-              content: iwContent
-            });
+  <div class="content" id="content">
+    <!-- ============ HOME BOARD ============ -->
+    <section class="view view-home is-active" id="view-home" aria-label="마을 게시판">
+      <div class="card board-card">
+        <div class="card-head">
+          <h2>마을 게시판</h2>
+          <span class="tag tag-mint">오늘도 평화</span>
+        </div>
+        <ul class="board-list" id="homeBoard"></ul>
+        <div class="board-foot">
+          <button class="btn btn-ghost btn-sm" type="button" data-view="volunteer">봉사 일정 보기</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-view="archive">추억 앨범 보기</button>
+        </div>
+      </div>
+      <div class="card member-cta" id="memberCta">
+        <div class="member-cta-icon"><img src="assets/mascot-logo.png" alt="" width="60" height="60"></div>
+        <div>
+          <h3>청년회원이라면, 대원 수첩을 열어 봐</h3>
+          <p>내 크루 캐릭터, 출동 도장판, 투명 회비 통장까지 한 번에 확인할 수 있어.</p>
+        </div>
+        <button class="btn btn-red btn-sm" type="button" data-action="open-login">대원 로그인</button>
+      </div>
+    </section>
 
-            kakao.maps.event.addListener(marker, 'click', () => {
-              infowindow.open(map, marker);
-            });
-          });
-        });
-    });
+    <!-- ============ INTRO ============ -->
+    <section class="view" id="view-intro" aria-label="모임소개" hidden>
+      <div class="view-head">
+        <span class="view-emoji" aria-hidden="true">🏡</span>
+        <div>
+          <h2>모임소개</h2>
+          <p>animal 119는 이런 마을이야</p>
+        </div>
+      </div>
 
-    function login() {
-      const id = document.getElementById('username').value;
-      const pw = document.getElementById('password').value;
-      const message = document.getElementById('login-message');
+      <div class="card intro-lead">
+        <div class="intro-lead-text">
+          <span class="tag tag-red">since 2024</span>
+          <h3>동물을 좋아하는 마음으로<br>동네를 조금 더 다정하게</h3>
+          <p><strong>animal 119</strong>는 청년 자원봉사·반려문화 모임이야. 한 달에 두 번, 인천 지역 보호소를 찾아 청소와 산책을 돕고, 길에서 만난 반려인과 반려동물이 서로 편안한 마을을 만들기 위해 펫티켓 캠페인을 열어.</p>
+          <p>대원은 20~30대 청년 18명. 각자 본업이 있지만 주말마다 119처럼 달려가는 게 우리 방식이야.</p>
+        </div>
+        <img class="intro-mascot" src="assets/mascot-logo.png" alt="animal 119 마스코트">
+      </div>
 
-      if (id === 'admin' && pw === '1234') {
-        message.style.color = 'green';
-        message.innerText = '로그인 성공! 장소 등록 페이지로 이동합니다.';
-        setTimeout(() => {
-          window.location.href = 'admin.html';
-        }, 1000);
-      } else {
-        message.style.color = 'red';
-        message.innerText = 'ID 또는 비밀번호가 틀렸습니다';
-      }
-    }
-  </script>
+      <div class="grid-3">
+        <article class="card mini-card">
+          <span class="mini-icon">🧹</span>
+          <h3>보호소 봉사</h3>
+          <p>견사 청소, 물그릇 세척, 아이들 산책까지. 손이 필요한 곳에 손을 보태.</p>
+        </article>
+        <article class="card mini-card">
+          <span class="mini-icon">🐕</span>
+          <h3>반려문화 캠페인</h3>
+          <p>목줄·배변봉투·펫티켓 안내. 서로의 산책이 편안해지도록 알려.</p>
+        </article>
+        <article class="card mini-card">
+          <span class="mini-icon">🤝</span>
+          <h3>후원·나눔 연결</h3>
+          <p>사료와 담요 후원을 보호소에 투명하게 전달하고 정산을 공개해.</p>
+        </article>
+      </div>
+
+      <div class="card steps-card">
+        <div class="card-head"><h2>활동 방식</h2><span class="tag tag-yellow">3단계</span></div>
+        <ol class="steps">
+          <li><span class="step-num">1</span><div><h4>일정 확인 &amp; 신청</h4><p>봉사안내 탭에서 날짜와 준비물을 확인하고 참여 신청을 눌러.</p></div></li>
+          <li><span class="step-num">2</span><div><h4>카풀 타고 출동</h4><p>마전역·계산역에서 모여 차량 2~3대로 함께 이동해. 차비는 회비에서 정산.</p></div></li>
+          <li><span class="step-num">3</span><div><h4>도장 쾅 &amp; 1365 인증</h4><p>봉사 후 대원 수첩에 출동 도장이 찍히고, 1365 자원봉사 실적도 인증돼.</p></div></li>
+        </ol>
+      </div>
+
+      <div class="grid-2">
+        <div class="card contact-card">
+          <div class="card-head"><h2>새로 오고 싶다면</h2></div>
+          <p>반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.</p>
+          <ul class="contact-list">
+            <li><span class="ci">📷</span><a href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">인스타그램 @ani_mal119</a></li>
+            <li><span class="ci">✉️</span><span>animal119.crew@gmail.com</span></li>
+            <li><span class="ci">🕒</span><span>매달 첫째·셋째 일요일 봉사 · 신입 문의 상시</span></li>
+          </ul>
+          <a class="btn btn-red btn-block" href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">인스타그램으로 문의하기</a>
+        </div>
+        <div class="card crew-card">
+          <div class="card-head"><h2>우리 마을 크루</h2><span class="tag tag-purple">5종</span></div>
+          <div class="crew-grid" id="introCrewGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ VOLUNTEER ============ -->
+    <section class="view" id="view-volunteer" aria-label="봉사안내" hidden>
+      <div class="view-head">
+        <span class="view-emoji" aria-hidden="true">📅</span>
+        <div>
+          <h2>봉사안내</h2>
+          <p>다가오는 보호소 봉사 일정</p>
+        </div>
+      </div>
+      <div class="card notice-strip">
+        <span class="ci">📢</span>
+        <p>신청은 <strong>봉사 3일 전</strong>까지! 정원이 차면 대기 명단으로 넘어가.</p>
+      </div>
+      <div class="schedule-list" id="scheduleList"></div>
+      <div class="card tip-card">
+        <div class="card-head"><h2>처음 가는 대원을 위한 준비물</h2><span class="tag tag-mint">체크</span></div>
+        <ul class="checklist">
+          <li>긴팔·긴바지 (털 묻어도 괜찮은 옷)</li>
+          <li>미끄러지지 않는 운동화</li>
+          <li>개인 물병과 간단한 간식</li>
+          <li>손소독제 · 마스크 (선택)</li>
+          <li>아이들에게 줄 간식은 <strong>보호소 규정상 반입 금지</strong></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ ARCHIVE ============ -->
+    <section class="view" id="view-archive" aria-label="추억앨범" hidden>
+      <div class="view-head">
+        <span class="view-emoji" aria-hidden="true">📷</span>
+        <div>
+          <h2>추억앨범</h2>
+          <p>우리가 함께한 날들</p>
+        </div>
+      </div>
+      <div class="filter-row" id="archiveFilters" role="group" aria-label="활동 카테고리 필터"></div>
+      <div class="archive-grid" id="archiveGrid"></div>
+      <p class="archive-note">사진 전체는 인스타그램 <a href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">@ani_mal119</a> 에서 볼 수 있어.</p>
+    </section>
+
+    <!-- ============ QUIZ ============ -->
+    <section class="view" id="view-quiz" aria-label="펫티켓 퀴즈" hidden>
+      <div class="view-head">
+        <span class="view-emoji" aria-hidden="true">💬</span>
+        <div>
+          <h2>펫티켓 퀴즈</h2>
+          <p>5문제로 알아보는 나의 대원 성향</p>
+        </div>
+      </div>
+
+      <div class="quiz-stage" id="quizStage">
+        <div class="quiz-progress" id="quizProgress" aria-live="polite"></div>
+        <div class="dialog-wrap">
+          <div class="speaker-tab" id="speakerTab">
+            <img src="assets/crew-firefighter.png" alt="" width="28" height="28">
+            <span id="speakerName">소방견 대원</span>
+          </div>
+          <div class="dialog-box">
+            <p class="dialog-text" id="dialogText">안녕! 나는 animal 119 마을의 소방견 대원이야.</p>
+            <div class="dialog-choices" id="dialogChoices"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="quiz-result" id="quizResult" hidden></div>
+    </section>
+
+    <!-- ============ DASHBOARD ============ -->
+    <section class="view" id="view-dashboard" aria-label="대원 수첩" hidden>
+      <div class="view-head">
+        <span class="view-emoji" aria-hidden="true">📔</span>
+        <div>
+          <h2>대원 수첩</h2>
+          <p id="dashboardSub">로그인하면 내 기록이 열려</p>
+        </div>
+      </div>
+      <div id="dashboardBody"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <img src="assets/mascot-logo.png" alt="" width="40" height="40">
+  <p><strong>animal 119</strong> · 청년 자원봉사 &amp; 반려문화 모임</p>
+  <p class="foot-sub">인천 마전동 · <a href="https://www.instagram.com/ani_mal119/" target="_blank" rel="noopener">@ani_mal119</a> · 대표 권영진</p>
+  <p class="foot-copy">© 2026 animal 119. 마을은 언제나 열려 있어.</p>
+</footer>
+
+<!-- ============ LOGIN MODAL ============ -->
+<div class="modal" id="loginModal" hidden>
+  <div class="modal-backdrop" data-action="close-login"></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <button class="modal-close" type="button" data-action="close-login" aria-label="닫기">✕</button>
+    <div class="modal-head">
+      <img src="assets/mascot-logo.png" alt="" width="56" height="56">
+      <h2 id="loginTitle">대원 로그인</h2>
+      <p>대원 여권에 도장을 찍으러 왔구나!</p>
+    </div>
+    <div class="demo-buttons">
+      <button class="btn btn-cream btn-block" type="button" data-demo="kim">
+        <span class="demo-avatar"><img src="assets/crew-bichon.png" alt="" width="34" height="34"></span>
+        <span class="demo-text"><strong>김민수</strong><small>일반 대원 · PIN 1111</small></span>
+      </button>
+      <button class="btn btn-cream btn-block" type="button" data-demo="kwon">
+        <span class="demo-avatar"><img src="assets/crew-calico.png" alt="" width="34" height="34"></span>
+        <span class="demo-text"><strong>권영진</strong><small>대표 · PIN 0329</small></span>
+      </button>
+    </div>
+    <div class="divider"><span>직접 입력</span></div>
+    <form class="login-form" id="loginForm" novalidate>
+      <label class="field">
+        <span>이름</span>
+        <input type="text" id="loginName" name="name" autocomplete="username" placeholder="예: 김민수" required>
+      </label>
+      <label class="field">
+        <span>PIN 4자리</span>
+        <input type="password" id="loginPin" name="pin" inputmode="numeric" maxlength="4" autocomplete="current-password" placeholder="••••" required>
+      </label>
+      <p class="form-error" id="loginError" role="alert" hidden></p>
+      <button class="btn btn-red btn-block" type="submit">여권 열기</button>
+    </form>
+    <p class="modal-foot">체험용 계정이야. 실제 대원 계정은 운영진에게 문의해 줘.</p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="app.js"></script>
 </body>
 </html>
