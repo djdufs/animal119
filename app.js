@@ -505,7 +505,13 @@
     }).join('');
 
     var heroNote = $('#heroNote');
-    if (next) heroNote.textContent = dateLabel(next.date) + ' ' + next.place + ' · ' + dday(next.date);
+    if (next) {
+      heroNote.hidden = false;
+      heroNote.textContent = dateLabel(next.date) + ' ' + next.place + ' · ' + dday(next.date);
+    } else {
+      heroNote.hidden = false;
+      heroNote.textContent = '새 봉사 일정을 준비 중이야 · 인스타 DM으로 문의';
+    }
 
     var cta = $('#memberCta');
     if (me) {
