@@ -79,65 +79,17 @@
     return { value: id, label: CREW[id].name + ' · ' + CREW[id].nick };
   });
 
-  /* ----------------------------- 시드 데이터 ----------------------------- */
-  function seedState() {
+  /* ----------------------------- 빈 상태 데이터 ----------------------------- */
+  // 실서비스에는 더미 데이터가 없다. 서버에 닿지 않으면 빈 상태로 보여 준다.
+  function emptyState() {
     return {
       version: 1,
       session: null,
-      members: [
-        { id: 'kwon', name: '권영진', pin: '0329', role: '대표', admin: true,  crew: 'calico',      joins: 12, hours: 48, joined: '2024-11-02' },
-        { id: 'kim',  name: '김민수', pin: '1111', role: '일반 대원', admin: false, crew: 'bichon',    joins: 7,  hours: 28, joined: '2025-03-15' },
-        { id: 'choi', name: '최유나', pin: '1102', role: '일반 대원', admin: false, crew: 'firefighter', joins: 9, hours: 36, joined: '2025-01-19' },
-        { id: 'lee',  name: '이서연', pin: '2024', role: '일반 대원', admin: false, crew: 'hamster',   joins: 5,  hours: 20, joined: '2025-06-08' },
-        { id: 'park', name: '박지훈', pin: '0715', role: '일반 대원', admin: false, crew: 'chick',     joins: 2,  hours: 8,  joined: '2026-09-14' }
-      ],
-      schedules: [
-        {
-          id: 's1', date: '2026-12-13', time: '10:00~14:00',
-          title: '해피독 보호소 견사 대청소', place: '인천 서구 해피독 보호소',
-          capacity: 14, base: 7, deadline: '2026-12-10',
-          items: ['긴팔·긴바지', '미끄러지지 않는 운동화', '개인 물병', '손소독제'],
-          carpool: '마전역 5번 출구 09:20 · 차량 2대 (대표 1대, 유나 1대)',
-          note: '견사 14칸 물청소 + 아이들 발 씻기. 장갑과 방수 앞치마는 보호소에서 제공돼.'
-        },
-        {
-          id: 's2', date: '2026-12-20', time: '13:00~16:00',
-          title: '인천대공원 유기견 산책 봉사', place: '인천대공원 반려동물놀이터',
-          capacity: 10, base: 2, deadline: '2026-12-17',
-          items: ['방한 장갑', '따뜻한 겉옷', '배변봉투(모임 지급)', '개인 물병'],
-          carpool: '계산역 3번 출구 12:20 · 차량 1대 (서연)',
-          note: '산책이 익숙하지 않은 아이들이 있어서 천천히 걸어 줄 대원을 찾고 있어.'
-        },
-        {
-          id: 's3', date: '2026-12-27', time: '10:00~15:00',
-          title: '연말 정기 봉사 & 사료 나눔', place: '마전동 모임방 → 해피독 보호소',
-          capacity: 16, base: 1, deadline: '2026-12-24',
-          items: ['편한 복장', '차량 이동 가능하면 알려줘', '개인 물병', '간식(대원용)'],
-          carpool: '마전역 5번 출구 09:30 · 차량 3대 예정',
-          note: '오전엔 모임방에서 후원 사료를 나누고, 오후엔 보호소에 전달하러 가. 연말 총회 겸 뒤풀이도 있어.'
-        }
-      ],
-      signups: { s1: ['kim', 'lee'], s2: [], s3: [] },
-      ledger: [
-        { id: 'l1', date: '2026-12-07', title: '보호소 간식 · 배변패드 구입', amount: -68000, kind: '지출' },
-        { id: 'l2', date: '2026-12-01', title: '12월 정기 회비 입금 (15명)', amount: 150000, kind: '회비' },
-        { id: 'l3', date: '2026-11-23', title: '겨울 담요 20장 후원 물품 전달', amount: 0, kind: '물품' },
-        { id: 'l4', date: '2026-11-10', title: '사료 후원금 입금', amount: 120000, kind: '후원' },
-        { id: 'l5', date: '2026-11-05', title: '11월 정기 회비 입금 (15명)', amount: 150000, kind: '회비' },
-        { id: 'l6', date: '2026-10-28', title: '이동식 진료 지원 차량비', amount: -52000, kind: '지출' },
-        { id: 'l7', date: '2026-10-05', title: '10월 정기 회비 입금 (15명)', amount: 150000, kind: '회비' },
-        { id: 'l8', date: '2026-09-30', title: '봉사 물품(장갑·앞치마) 구입', amount: -30000, kind: '지출' }
-      ],
-      archive: [
-        { id: 'a1', date: '2026-12-06', title: '12월 견사 대청소 & 목욕', category: '보호소 봉사', crew: 'firefighter', people: 14, summary: '견사 14칸 물청소와 아이들 목욕까지. 마지막엔 다 같이 붕어빵 먹었어.' },
-        { id: 'a2', date: '2026-11-22', title: '사료 120kg · 담요 20장 전달', category: '후원', crew: 'hamster', people: 11, summary: '대원들이 모은 후원금과 물품을 해피독 보호소에 전달했어. 정산 내역은 회비 통장에 공개.' },
-        { id: 'a3', date: '2026-11-08', title: '이동식 진료 지원', category: '보호소 봉사', crew: 'bichon', people: 9, summary: '수의사 선생님과 함께 아이들 건강 검진을 도왔어. 겁먹은 아이 손잡아 주기가 제일 힘들었다는 후문.' },
-        { id: 'a4', date: '2026-10-25', title: '인천대공원 펫티켓 캠페인', category: '캠페인', crew: 'calico', people: 12, summary: '목줄 착용과 배변봉투 안내, 반려인 고민 상담 부스를 운영했어. 200명 넘게 들렀어.' },
-        { id: 'a5', date: '2026-10-11', title: '가을 유기견 산책 봉사', category: '산책', crew: 'chick', people: 8, summary: '낙엽 길을 천천히. 산책이 처음인 아이 셋이 끝까지 걸었어.' },
-        { id: 'a6', date: '2026-09-27', title: '가을맞이 견사 청소', category: '보호소 봉사', crew: 'hamster', people: 13, summary: '여름 묵은 때를 벗겨내는 대청소. 창문까지 닦아서 견사가 환해졌어.' },
-        { id: 'a7', date: '2026-09-13', title: '반려문화 토크 & 영화 상영', category: '캠페인', crew: 'calico', people: 16, summary: '"개와 산책한다는 것"을 주제로 모여 이야기하고 영화 한 편을 봤어.' },
-        { id: 'a8', date: '2026-08-23', title: '여름 물놀이 & 미용 봉사', category: '보호소 봉사', crew: 'firefighter', people: 10, summary: '더위에 지친 아이들을 시원하게 씻기고 발톱·귀 청소까지.' }
-      ]
+      members: [],
+      schedules: [],
+      signups: {},
+      ledger: [],
+      archive: []
     };
   }
 
@@ -213,19 +165,14 @@
     try { localStorage.removeItem(TOKEN_KEY); } catch (err) { /* 무시 */ }
   }
 
-  // 서버에 닿지 않을 때: 화면이 비지 않도록 예시 데이터로 보여 줍니다.
+  // 서버에 닿지 않을 때: 더미 데이터 대신 빈 상태로 두고 안내만 띄웁니다.
   function useFallback() {
-    var seed = seedState();
-    state.schedules = seed.schedules;
-    state.archive = seed.archive;
-    state.members = seed.members;
-    state.ledger = seed.ledger;
-    state.summary = {
-      balance: seed.ledger.reduce(function (sum, item) { return sum + Number(item.amount || 0); }, 0),
-      memberCount: seed.members.length,
-      totalHours: seed.members.reduce(function (sum, m) { return sum + m.hours; }, 0),
-      next: null
-    };
+    var empty = emptyState();
+    state.schedules = empty.schedules;
+    state.archive = empty.archive;
+    state.members = empty.members;
+    state.ledger = empty.ledger;
+    state.summary = { balance: 0, memberCount: 0, totalHours: 0, next: null };
     state.online = false;
   }
 
@@ -647,9 +594,13 @@
   /* ----------------------------- 렌더: 앨범 ----------------------------- */
   var archiveFilter = '전체';
   function renderFilters() {
+    var box = $('#archiveFilters');
+    if (!box) return;
+    if (!state.archive.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
+    box.style.display = '';
     var cats = ['전체'];
     state.archive.forEach(function (a) { if (cats.indexOf(a.category) === -1) cats.push(a.category); });
-    $('#archiveFilters').innerHTML = cats.map(function (c) {
+    box.innerHTML = cats.map(function (c) {
       return '<button class="chip' + (c === archiveFilter ? ' is-active' : '') + '" type="button" data-filter="' + esc(c) + '" aria-pressed="' + (c === archiveFilter) + '">' + esc(c) + '</button>';
     }).join('');
   }
@@ -657,6 +608,14 @@
     renderFilters();
     var list = state.archive.filter(function (a) { return archiveFilter === '전체' || a.category === archiveFilter; });
     list.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (!list.length) {
+      $('#archiveGrid').innerHTML = '<div class="card empty-card">' +
+        '<span class="empty-emoji" aria-hidden="true">📷</span>' +
+        '<h3>' + (state.archive.length ? '이 카테고리엔 아직 사진이 없어' : '앨범을 채울 첫 봉사를 기다리고 있어') + '</h3>' +
+        '<p>' + (state.archive.length ? '다른 카테고리를 눌러 봐.' : '봉사 다녀온 날의 사진과 이야기를 여기에 모아 둘게.<br>지난 활동은 인스타그램에서도 볼 수 있어.') + '</p>' +
+      '</div>';
+      return;
+    }
     $('#archiveGrid').innerHTML = list.map(function (a) {
       var c = crewOf(a.crew);
       var photo = a.photoKey
@@ -1209,14 +1168,14 @@
     return '<div class="card">' +
       '<div class="card-head"><h2>투명 회비 통장</h2><span class="tag tag-mint">대원 공개</span></div>' +
       '<div class="ledger-balance"><span>모임 회비 잔액</span><b>' + won(balance()) + '</b></div>' +
-      '<ul class="ledger-list">' + ledger.map(function (item) {
+      '<ul class="ledger-list">' + (ledger.length ? ledger.map(function (item) {
         var amt = Number(item.amount);
         var cls = amt > 0 ? 'in' : (amt < 0 ? 'out' : '');
         var amtText = amt === 0 ? '물품' : (amt > 0 ? '+' : '') + amt.toLocaleString('ko-KR') + '원';
         return '<li><span class="l-date">' + dateLabel(item.date) + '</span>' +
           '<span class="l-title">' + esc(item.title) + ' <span class="l-kind">' + esc(item.kind) + '</span></span>' +
           '<span class="l-amt ' + cls + '">' + amtText + '</span></li>';
-      }).join('') + '</ul>' +
+      }).join('') : '<li class="ledger-empty">아직 기록된 입출금이 없어. 첫 회비가 들어오면 여기에 남을게.</li>') + '</ul>' +
       '<p class="member-note">회비 잔액과 입출금·후원 내역은 대원에게만 공개돼. 궁금한 내역은 대표에게 물어봐.</p>' +
     '</div>';
   }
@@ -2401,12 +2360,6 @@
       return;
     }
 
-    var demo = e.target.closest('[data-demo]');
-    if (demo) {
-      if (demo.getAttribute('data-demo') === 'kim') doLogin('김민수', '1111');
-      else doLogin('권영진', '0329');
-      return;
-    }
   });
 
   document.addEventListener('submit', function (e) {
@@ -2485,7 +2438,7 @@
         state.loaded = true;
         renderAll();
         if (!state.online) {
-          toast('서버에 연결하지 못해 예시 데이터를 보여 주고 있어.');
+          toast('서버에 연결하지 못했어. 잠시 뒤 새로고침해 줘.');
         }
         var hash = (location.hash || '').replace('#', '');
         if (hash === 'dashboard' && !currentUser()) {

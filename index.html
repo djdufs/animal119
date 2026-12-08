@@ -265,21 +265,10 @@
     </div>
 
     <div id="authLoginPane">
-      <div class="demo-buttons">
-        <button class="btn btn-cream btn-block" type="button" data-demo="kim">
-          <span class="demo-avatar"><img src="assets/crew-bichon.png" alt="" width="34" height="34"></span>
-          <span class="demo-text"><strong>김민수</strong><small>일반 대원 · PIN 1111</small></span>
-        </button>
-        <button class="btn btn-cream btn-block" type="button" data-demo="kwon">
-          <span class="demo-avatar"><img src="assets/crew-calico.png" alt="" width="34" height="34"></span>
-          <span class="demo-text"><strong>권영진</strong><small>대표 · PIN 0329</small></span>
-        </button>
-      </div>
-      <div class="divider"><span>직접 입력</span></div>
       <form class="login-form" id="loginForm" novalidate>
         <label class="field">
           <span>이름</span>
-          <input type="text" id="loginName" name="name" autocomplete="username" placeholder="예: 김민수" required>
+          <input type="text" id="loginName" name="name" autocomplete="username" placeholder="이름을 입력해 줘" required>
         </label>
         <label class="field">
           <span>PIN 4자리</span>
@@ -288,7 +277,7 @@
         <p class="form-error" id="loginError" role="alert" hidden></p>
         <button class="btn btn-red btn-block" type="submit">여권 열기</button>
       </form>
-      <p class="modal-foot">체험용 계정이야. 실제 대원 계정은 운영진에게 문의해 줘.</p>
+      <p class="modal-foot">대원 계정은 대표가 만들어 줘. 아직 대원이 아니면 <strong>회원가입</strong>으로 신청하면 대표 승인 후 들어올 수 있어.</p>
     </div>
 
     <div id="authSignupPane" hidden>
