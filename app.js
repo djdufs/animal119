@@ -89,31 +89,36 @@
   var LEGAL = {
     terms: {
       title: '이용약관',
-      sub: 'animal 119 · 청년 자원봉사 · 반려문화 모임',
-      intro: 'animal 119(이하 “모임”)가 운영하는 대원 공간(애니멀119.site, 이하 “사이트”)을 이용할 때 적용되는 약관이야.',
+      sub: '청년모임 애니멀119 · 대원 공간 서비스 이용약관',
+      intro: '본 약관은 청년모임 애니멀119(이하 “모임”)가 운영하는 웹사이트 및 대원 공간 서비스의 이용에 관한 사항을 정한 것입니다.',
       sections: [
-        { h: '제1조 (목적)', p: '이 약관은 사이트의 이용 조건과 절차, 대원과 모임의 권리·의무를 정하는 것을 목적으로 해.' },
-        { h: '제2조 (대원 자격과 가입)', p: '1. 사이트는 만 19세 이상 청년을 대상으로 해.\n2. 가입 신청 후 모임 대표의 승인을 받아야 대원으로 활동할 수 있어.\n3. 승인 전에는 대원 전용 화면(내 수첩·봉사 일정·회비 통장·대원 목록)을 이용할 수 없어.\n4. 이름·아이디·활동 기록을 사실과 다르게 등록하면 승인이 취소되거나 계정이 삭제될 수 있어.' },
-        { h: '제3조 (아이디·비밀번호 관리)', p: '1. 아이디는 1인 1개이고, 비밀번호는 본인이 직접 관리해.\n2. 비밀번호를 다른 사람에게 알려 주거나 빌려 주어 생긴 불이익은 본인이 부담해.' },
-        { h: '제4조 (대원의 준수사항)', p: '1. 보호소와 봉사 현장의 안전 수칙·보호소 규칙을 지켜.\n2. 반려동물과 다른 대원을 존중하고, 촬영과 게시는 당사자와 보호소의 동의를 받아.\n3. 봉사 신청 후 참석이 어려우면 봉사 3일 전까지 취소해.\n4. 회비·후원금은 모임 목적 외로 쓰지 않고, 정산 내역은 사이트에 공개돼.\n5. 다른 대원의 개인정보를 모임 활동 목적 외로 쓰거나 외부에 알리지 않아.' },
-        { h: '제5조 (게시물)', p: '1. 대원이 올린 봉사 후기·사진의 책임은 올린 사람에게 있어.\n2. 다른 사람의 권리를 침해하거나 모임 목적에 맞지 않는 게시물은 미리 알리고 내릴 수 있어.' },
-        { h: '제6조 (이용 제한과 탈퇴)', p: '1. 약관을 어기거나 봉사 활동을 방해하면 활동이 제한되거나 대원 자격을 잃을 수 있어.\n2. 탈퇴를 원하면 모임 대표에게 알려 주면 되고, 계정과 개인정보는 바로 파기돼.' },
-        { h: '제7조 (약관의 변경)', p: '약관이 바뀌면 사이트 공지로 미리 알리고, 바뀐 약관은 공지한 날부터 적용돼.' }
+        { h: '제1조 (목적)', p: '이 약관은 청년모임 애니멀119(이하 “모임”)가 운영하는 웹사이트 및 대원 공간 서비스(이하 “서비스”)의 이용 조건과 절차, 모임과 회원의 권리·의무를 규정하는 것을 목적으로 합니다.' },
+        { h: '제2조 (정의)', p: '1. “서비스”란 모임이 웹사이트를 통해 제공하는 대원 공간, 일정 신청·출석 관리, 회비 통장, 추억앨범 등 일체의 기능을 말합니다.\n2. “이용자”란 서비스에 접속하여 서비스를 이용하는 방문자와 대원을 말합니다.\n3. “대원”이란 회원가입을 신청한 뒤 모임 관리자의 승인을 받아 정식으로 서비스를 이용하는 회원을 말합니다.\n4. “관리자”란 모임의 대표 및 운영진으로서 대원 가입 승인과 서비스 운영 권한을 가진 사람을 말합니다.' },
+        { h: '제3조 (약관의 게시 및 개정)', p: '1. 이 약관은 회원가입 화면과 웹사이트 하단(푸터)에 게시합니다.\n2. 모임은 약관을 개정할 경우 시행일과 변경 내용을 사전에 공지합니다.\n3. 회원께서 변경된 약관에 동의하지 않으실 경우 서비스 이용을 중단하시거나 탈퇴를 요청하실 수 있습니다.' },
+        { h: '제4조 (회원가입 및 승인)', p: '1. 서비스는 만 14세 이상인 분을 대상으로 이용하실 수 있습니다.\n2. 회원가입 시 허위 정보를 입력하시거나 타인의 명의를 도용하실 수 없습니다.\n3. 가입 신청 후 모임 대표·운영진의 승인을 거치셔야 정식으로 서비스를 이용하실 수 있습니다.\n4. 승인 전에는 대원 전용 화면(내 수첩·봉사 일정·회비 통장 등)의 이용이 제한됩니다.' },
+        { h: '제5조 (계정 관리 및 회원의 의무)', p: '1. 아이디와 비밀번호의 관리 책임은 회원 본인에게 있으며, 이를 다른 사람에게 양도하거나 대여하실 수 없습니다.\n2. 회원께서는 다음 각 호의 행위를 하실 수 없습니다.\n· 다른 사람의 명예를 훼손하거나 사생활을 침해하는 행위\n· 서비스를 무단으로 영리 목적으로 이용하는 행위\n· 다른 회원의 개인정보를 무단으로 수집하거나 외부에 공개하는 행위' },
+        { h: '제6조 (모임의 의무 및 서비스 제공)', p: '1. 모임은 안정적인 서비스 제공을 위해 노력하며, 시스템 점검 등 부득이한 경우 서비스 제공을 일시적으로 중단할 수 있습니다.\n2. 모임은 회비·일정·앨범을 투명하게 운영하고, 그 내역을 대원에게 공개합니다.' },
+        { h: '제7조 (게시물 및 사진 저작권·관리)', p: '1. 웹사이트에 게시된 사진과 자료를 무단으로 복제하시거나 상업적으로 이용하실 수 없습니다.\n2. 다른 사람의 저작권·초상권을 침해하는 게시물에 대해서는 삭제 또는 임시조치를 요청하실 수 있으며, 모임은 요청을 받은 뒤 지체 없이 조치합니다.' },
+        { h: '제8조 (이용 제한 및 자격 상실)', p: '1. 회원은 언제든지 탈퇴를 요청하실 수 있습니다.\n2. 회원께서 이 약관을 위반하시거나 모임의 취지에 반하는 행위를 하신 경우, 모임은 사전에 통지한 뒤 서비스 이용을 제한하거나 계정을 삭제할 수 있습니다.' }
       ],
-      foot: '부칙 · 이 약관은 2026년 12월 8일부터 적용해.'
+      foot: '부칙 · 본 약관은 2026년 12월 8일부터 시행합니다.'
     },
     privacy: {
-      title: '개인정보 수집 및 이용 동의',
-      sub: 'animal 119',
-      intro: 'animal 119는 대원 가입과 봉사 활동 관리를 위해 아래와 같이 개인정보를 수집·이용해.',
+      title: '개인정보처리방침',
+      sub: '청년모임 애니멀119 · 개인정보 수집 및 이용 동의',
+      intro: '청년모임 애니멀119(이하 “모임”)는 대원 가입과 봉사 활동 관리를 위해 아래와 같이 개인정보를 수집·이용하며, 이용자의 개인정보를 안전하게 보호하기 위해 본 방침을 두고 있습니다.',
       sections: [
-        { h: '1. 수집하는 항목', p: '· 필수: 아이디, 비밀번호(암호화 해시로만 저장), 이름\n· 선택: 한 줄 소개(메모)\n· 활동 과정에서 생기는 정보: 봉사 참여 기록(신청·출석·봉사시간), 회비 납부와 정산 기록, 앨범에 올린 사진' },
-        { h: '2. 이용 목적', p: '· 대원 본인 확인과 로그인\n· 가입 신청 승인·거절 같은 대원 관리\n· 봉사 일정 신청·출석 확인·참여 이력 관리\n· 회비와 후원금의 투명한 정산·공개\n· 모임 공지 전달' },
-        { h: '3. 보유 및 이용 기간', p: '· 원칙: 회원 탈퇴 또는 계정 삭제 때까지\n· 탈퇴·삭제를 요청하면 지체 없이(같은 날) 파기해. 다만 회비 정산 기록처럼 관계 법령에 따라 보관해야 하는 기록은 해당 기간 동안 보관해.' },
-        { h: '4. 동의를 거부할 권리', p: '동의는 거부할 수 있어. 다만 위 항목은 가입과 대원 활동에 꼭 필요한 정보라서, 거부하면 회원가입과 대원 공간 이용이 제한돼.' },
-        { h: '5. 개인정보 보호', p: '· 비밀번호는 되돌릴 수 없는 해시로 저장하고 원문은 보관하지 않아.\n· 개인정보는 모임 운영 목적 외로 쓰지 않고 외부에 팔거나 넘기지 않아.' }
+        { h: '제1조 (수집하는 개인정보 항목 및 방법)', p: '· [필수] 아이디, 비밀번호(단방향 암호화 해시로 저장), 이름, 약관·개인정보 동의 일시\n· [선택] 가입 시 입력하시는 한 줄 소개(메모)\n· [활동 기록] 크루 선택, 일정 신청 및 출석 이력(참여 횟수·시간), 회비 내역(운영 시)\n· 수집 방법: 회원가입 및 대원 공간 이용 과정에서 이용자가 직접 입력하신 정보와 서비스 이용 중 자동으로 생성되는 정보를 수집합니다.' },
+        { h: '제2조 (개인정보의 수집 및 이용 목적)', p: '· 대원 본인 식별 및 가입 승인 관리\n· 봉사·회의·교육 일정의 신청 및 출석 관리\n· 회비 내역의 투명한 공개\n· 공지 전달과 민원·문의 처리' },
+        { h: '제3조 (보유 및 이용 기간)', p: '회원 탈퇴 또는 삭제 요청 시까지 보유하며, 수집 목적을 달성하면 지체 없이 파기합니다. 다만 관계 법령에 따라 보존이 필요한 경우에는 해당 기간 동안 보관합니다.' },
+        { h: '제4조 (개인정보의 제3자 제공 및 인프라 처리)', p: '1. 모임은 이용자의 개인정보를 원칙적으로 외부 제3자에게 제공하지 않습니다. 다만 법령에 따른 적법한 요청이 있는 경우에는 예외로 합니다.\n2. 서비스 운영을 위해 보안 인프라(Cloudflare D1·R2, GitHub Pages)를 통해 개인정보를 안전하게 저장·처리하고 있습니다.' },
+        { h: '제5조 (개인정보의 파기 절차 및 방법)', p: '1. 파기 절차: 보유 기간이 끝나거나 수집 목적이 달성된 개인정보는 지체 없이 파기합니다.\n2. 파기 방법: 전자적 파일 형태는 복구할 수 없는 기술적 방법으로 영구 삭제하며, 출력물은 분쇄 또는 소각하여 파기합니다.' },
+        { h: '제6조 (정보주체의 권리·의무 및 행사 방법)', p: '1. 이용자는 언제든지 본인의 개인정보에 대한 열람·정정·삭제·처리 정지를 요청하실 수 있습니다.\n2. 위 요청은 관리자 또는 개인정보관리 담당자에게 하실 수 있으며, 모임은 요청을 받은 뒤 지체 없이 조치합니다.\n3. 동의를 철회하실 경우 회원 탈퇴로 처리될 수 있습니다.' },
+        { h: '제7조 (개인정보의 안전성 확보 조치)', p: '· 비밀번호는 단방향 암호화(해시)하여 저장하며, 원문은 보관하지 않습니다.\n· 관리자 접근 권한을 최소한으로 제한합니다.\n· 세션 토큰 기반의 접근 통제로 인증된 대원만 대원 공간에 접근할 수 있습니다.' },
+        { h: '제8조 (개인정보관리 담당자 및 권익침해 구제방법)', p: '애니멀119는 정보통신부의 개인정보보호지침에 의거하여 개인정보 관리 책임자 및 담당자를 아래와 같이 지정하여 개인정보를 보호합니다.\n· 성명 : 권영진\n· 직위 : 개발담당자\n· 전화번호 : 010-5553-9508\n· 이메일 : honganimal119@gmail.com\n\n개인정보 침해에 대한 신고·상담은 아래 기관에 문의하실 수 있습니다.\n· 개인정보침해신고센터 : 국번 없이 118, privacy.kisa.or.kr\n· 개인정보분쟁조정위원회 : 1833-6972, www.kopico.go.kr\n· 대검찰청 : 1301\n· 경찰청 : 182' },
+        { h: '제9조 (동의 거부 권리 및 불이익)', p: '이용자는 필수 항목에 대한 동의를 거부하실 수 있습니다. 다만 거부하실 경우 대원 가입과 회원 전용 서비스 이용이 제한됩니다.' }
       ],
-      foot: '문의 · animal119.crew@gmail.com'
+      foot: '부칙 · 본 방침은 2026년 12월 8일부터 시행합니다.'
     }
   };
 
@@ -620,48 +625,130 @@
   function isoOf(y, m, d) { return y + '-' + pad2(m + 1) + '-' + pad2(d); }
   function todayIso() { return isoOf(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()); }
 
+  function calStartTime(t) {
+    var s = String(t == null ? '' : t).split('~')[0].trim();
+    return s;
+  }
+
+  function calChipHtml(s) {
+    var km = kindMeta(s.kind);
+    var t = calStartTime(s.time);
+    var title = s.title || '일정';
+    return '<span class="cal-ev ' + km.cls + '" title="' + esc((t ? t + ' ' : '') + title) + '">' +
+      (t ? '<b class="cal-ev-t">' + esc(t) + '</b>' : '') +
+      '<span class="cal-ev-n">' + esc(title) + '</span></span>';
+  }
+
+  // 날짜 셀 하나: 좌측 상단 날짜 숫자 + 셀 안 일정 제목 배지(최대 3개, 넘치면 +N)
+  function calDayHtml(iso, dayNum, inMonth, list, today) {
+    var dt = parseDate(iso);
+    var dow = dt.getDay();
+    var cls = 'cal-day' + (inMonth ? '' : ' is-out') +
+      (dow === 0 ? ' is-sun' : (dow === 6 ? ' is-sat' : '')) +
+      (iso === today ? ' is-today' : '') +
+      (iso === calState.selected ? ' is-selected' : '');
+    var showD = 3;
+    var chips = list.slice(0, showD).map(calChipHtml).join('');
+    var more = '';
+    if (list.length > 2) more += '<span class="cal-more cal-more-m">+' + (list.length - 2) + '</span>';
+    if (list.length > showD) more += '<span class="cal-more cal-more-d">+' + (list.length - showD) + '</span>';
+    var label = (dt.getMonth() + 1) + '월 ' + dayNum + '일';
+    if (!inMonth) label = dt.getFullYear() + '년 ' + label;
+    if (list.length) label += ', 일정 ' + list.length + '건: ' + list.map(function (s) { return s.title; }).join(', ');
+    return '<button class="' + cls + '" type="button" data-cal-day="' + iso + '" aria-label="' + esc(label) + '"' +
+      (iso === calState.selected ? ' aria-current="date"' : '') + '>' +
+      '<span class="cal-num">' + dayNum + '</span>' +
+      '<span class="cal-evs">' + chips + more + '</span>' +
+    '</button>';
+  }
+
   function calendarHtml() {
     calendarInit();
     var y = calState.y, m = calState.m;
-    var first = new Date(y, m, 1);
-    var startDow = first.getDay();
+    var firstDow = new Date(y, m, 1).getDay();
     var days = new Date(y, m + 1, 0).getDate();
+    var total = Math.ceil((firstDow + days) / 7) * 7;
     var byDate = {};
     state.schedules.forEach(function (s) {
       if (!byDate[s.date]) byDate[s.date] = [];
       byDate[s.date].push(s);
     });
-    var cells = [];
-    for (var i = 0; i < startDow; i++) cells.push('<span class="cal-day is-empty" aria-hidden="true"></span>');
+    Object.keys(byDate).forEach(function (k) {
+      byDate[k].sort(function (a, b) {
+        var ta = calStartTime(a.time), tb = calStartTime(b.time);
+        return ta < tb ? -1 : (ta > tb ? 1 : 0);
+      });
+    });
     var today = todayIso();
-    for (var d = 1; d <= days; d++) {
-      var iso = isoOf(y, m, d);
-      var list = byDate[iso] || [];
-      var dots = list.slice(0, 3).map(function (s) {
-        return '<i class="cal-dot ' + kindMeta(s.kind).cls + '"></i>';
-      }).join('');
-      var cls = 'cal-day' + (iso === today ? ' is-today' : '') + (iso === calState.selected ? ' is-selected' : '') + (list.length ? ' has-event' : '');
-      cells.push('<button class="' + cls + '" type="button" data-cal-day="' + iso + '" aria-label="' + (m + 1) + '월 ' + d + '일' + (list.length ? ' 일정 ' + list.length + '건' : '') + '">' +
-        '<span class="cal-num">' + d + '</span><span class="cal-dots">' + dots + '</span></button>');
+    var cells = [];
+    for (var i = 0; i < total; i++) {
+      var dt = new Date(y, m, i - firstDow + 1);
+      var iso = isoOf(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      cells.push(calDayHtml(iso, dt.getDate(), dt.getMonth() === m, byDate[iso] || [], today));
     }
     var monthCount = state.schedules.filter(function (s) {
       return s.date.slice(0, 7) === y + '-' + pad2(m + 1);
     }).length;
     return '<div class="card cal-card">' +
       '<div class="cal-head">' +
-        '<button class="cal-nav" type="button" data-cal-nav="-1" aria-label="이전 달">‹</button>' +
-        '<div class="cal-title"><strong>' + y + '년 ' + (m + 1) + '월</strong><span>일정 ' + monthCount + '건</span></div>' +
-        '<button class="cal-nav" type="button" data-cal-nav="1" aria-label="다음 달">›</button>' +
+        '<div class="cal-head-left">' +
+          '<strong class="cal-month">' + y + '.' + pad2(m + 1) + '</strong>' +
+          '<span class="cal-navs">' +
+            '<button class="cal-nav" type="button" data-cal-nav="-1" aria-label="이전 달">‹</button>' +
+            '<button class="cal-nav" type="button" data-cal-nav="1" aria-label="다음 달">›</button>' +
+          '</span>' +
+          '<button class="cal-today" type="button" data-cal-today aria-label="오늘 날짜로 이동">오늘</button>' +
+        '</div>' +
+        '<span class="cal-count">일정 ' + monthCount + '건</span>' +
       '</div>' +
-      '<div class="cal-grid">' +
+      '<div class="cal-dows">' +
         ['일', '월', '화', '수', '목', '금', '토'].map(function (w, i) {
           return '<span class="cal-dow' + (i === 0 ? ' is-sun' : (i === 6 ? ' is-sat' : '')) + '">' + w + '</span>';
-        }).join('') + cells.join('') +
+        }).join('') +
       '</div>' +
+      '<div class="cal-grid">' + cells.join('') + '</div>' +
       '<div class="cal-legend">' + SCHEDULE_KINDS.map(function (k) {
         return '<span><i class="cal-dot ' + kindMeta(k).cls + '"></i>' + k + '</span>';
       }).join('') + '</div>' +
     '</div>';
+  }
+
+  // 보고 있는 화면(대원 공간 / 관리자)의 달력만 골라 낸다.
+  function activeCalCard() {
+    var views = document.querySelectorAll('.view.is-active');
+    for (var i = 0; i < views.length; i++) {
+      var card = views[i].querySelector('.cal-card');
+      if (card) return card;
+    }
+    return null;
+  }
+
+  function goToday() {
+    calendarInit();
+    var now = new Date();
+    calState.y = now.getFullYear();
+    calState.m = now.getMonth();
+    calState.selected = todayIso();
+    rerenderCalendars();
+    var card = activeCalCard();
+    var cell = card ? card.querySelector('.cal-day.is-today') : null;
+    if (cell && cell.scrollIntoView) cell.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // 날짜를 고르면 그 날짜의 상세 일정 카드로 시선을 옮겨 준다.
+  function focusCalList() {
+    var view = document.querySelector('.view.is-active');
+    if (!view) return;
+    var head = view.querySelector('#memberScheduleList .sched-list-head') || view.querySelector('.admin-toolbar');
+    if (!head) return;
+    var rect = head.getBoundingClientRect();
+    if (rect.top < 64 || rect.top > window.innerHeight - 160) {
+      head.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    head.classList.remove('is-flash');
+    void head.offsetWidth;
+    head.classList.add('is-flash');
+    window.setTimeout(function () { head.classList.remove('is-flash'); }, 1300);
   }
 
   function shiftCalendarMonth(delta) {
@@ -682,6 +769,7 @@
       calState.m = parseInt(parts[1], 10) - 1;
     }
     rerenderCalendars();
+    focusCalList();
   }
 
   function rerenderCalendars() {
@@ -2460,7 +2548,7 @@
     if (!strongPassword(password)) { showErr(PASSWORD_RULE); return; }
     if (password !== password2) { showErr('비밀번호 확인이 달라. 똑같이 입력해 줘.'); return; }
     if (!name) { showErr('이름을 입력해 줘.'); return; }
-    if (!agreedTerms || !agreedPrivacy) { showErr('이용약관과 개인정보 수집 및 이용에 모두 동의해야 가입할 수 있어.'); return; }
+    if (!agreedTerms || !agreedPrivacy) { showErr('이용약관과 개인정보 수집 및 이용에 모두 동의하셔야 가입할 수 있습니다.'); return; }
 
     var submit = form.querySelector('button[type="submit"]');
     if (submit) { submit.disabled = true; submit.textContent = '신청 중…'; }
@@ -2701,6 +2789,9 @@
       renderAdminPanel();
       return;
     }
+
+    var calToday = e.target.closest('[data-cal-today]');
+    if (calToday) { goToday(); return; }
 
     var calNav = e.target.closest('[data-cal-nav]');
     if (calNav) { shiftCalendarMonth(parseInt(calNav.getAttribute('data-cal-nav'), 10) || 0); return; }
