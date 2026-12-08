@@ -1137,6 +1137,7 @@ body.admin-mode{ padding-bottom:0; }
   box-shadow:var(--shadow-card);
   margin-bottom:14px;
 }
+.admin-entry-card{ margin-bottom:14px; }
 .member-head::after{
   content:""; position:absolute; right:-40px; top:-50px; width:160px; height:160px;
   background:radial-gradient(circle at 50% 50%, rgba(255,255,255,.9) 0%, rgba(255,255,255,0) 70%);
