@@ -1,5 +1,7 @@
 -- animal 119 · 관리자 모드 + 회원가입 승인 + 모임소개 문구 마이그레이션
--- 이미 만들어져 있는 animal119-db 에 그대로 적용할 수 있습니다. (거듭 실행해도 안전)
+-- 이미 만들어져 있는 animal119-db 에 그대로 적용할 수 있습니다.
+-- 주의: 아래 ALTER 두 줄은 '컬럼이 없을 때만' 실행하세요. 이미 status/memo 가 있으면
+--       "duplicate column name" 으로 멈추니 그 두 줄을 빼고 나머지만 실행하면 됩니다.
 --
 --   npx wrangler d1 execute animal119-db --remote --file worker/migrations/0002-admin-about-signup.sql
 --
