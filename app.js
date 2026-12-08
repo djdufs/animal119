@@ -3027,7 +3027,7 @@
       if (doneEl) {
         doneEl.hidden = false;
         doneEl.innerHTML = '<span class="inq-done-emoji" aria-hidden="true">💌</span>' +
-          '<h3>문의를 접수했어!</h3>' +
+          '<h3>접수 완료!</h3>' +
           '<p>' + esc((res && res.message) || '확인하고 답장할게.') + '</p>' +
           '<button class="btn btn-ghost btn-sm" type="button" data-action="inquiry-again">한 번 더 남기기</button>';
       }
