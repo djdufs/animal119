@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>animal 119 · 청년 자원봉사 & 반려문화 모임</title>
-<meta name="description" content="animal 119는 보호소 봉사와 반려문화 캠페인을 함께하는 청년 모임입니다. 봉사 일정, 추억 앨범, 펫티켓 퀴즈, 대원 여권까지 한 곳에서.">
+<meta name="description" content="animal 119는 보호소 봉사와 반려문화 캠페인을 함께하는 청년 모임입니다. 모임소개, 추억 앨범, 펫티켓 퀴즈, 그리고 대원만의 공간까지.">
 <meta name="theme-color" content="#DFF2FC">
 <meta property="og:title" content="animal 119 · 청년 자원봉사 & 반려문화 모임">
 <meta property="og:description" content="어서 와, animal 119 마을에! 보호소 봉사도, 펫티켓 퀴즈도, 대원 여권도 이 한 곳에서.">
@@ -53,11 +53,12 @@
         <p class="kicker" id="heroKicker"><span>청년 자원봉사</span> · <span>반려문화</span></p>
         <h1 id="heroTitle">어서 와,<br><em>animal 119</em> 마을에!</h1>
         <p class="hero-desc" id="heroDesc">보호소 청소도, 산책도, 펫티켓 캠페인도.<br>마음을 쓰는 청년들이 모여 만든 작은 마을이야.</p>
-        <div class="hero-cta">
+        <div class="hero-cta" id="heroCta">
           <button class="btn btn-red" type="button" data-view="quiz">펫티켓 퀴즈 시작</button>
-          <button class="btn btn-ghost" type="button" data-view="volunteer">다음 봉사 보기</button>
+          <button class="btn btn-ghost" type="button" data-view="intro">모임소개 보기</button>
+          <button class="btn btn-yellow" type="button" data-action="open-login">대원 로그인 · 가입</button>
         </div>
-        <p class="hero-note" id="heroNote">새 봉사 일정을 준비 중이야 · 인스타 DM으로 문의</p>
+        <p class="hero-note" id="heroNote" hidden></p>
       </div>
       <div class="hero-art">
         <img class="hero-mascot" src="assets/mascot-logo.png" alt="소방관 헬멧을 쓴 흰 강아지 animal 119 마스코트">
@@ -80,28 +81,9 @@
   </section>
 
   <!-- ============ NOOKPHONE NAV ============ -->
-  <nav class="nook-nav" aria-label="마을 메뉴">
-    <button class="nook-app" type="button" data-view="home">
-      <span class="app-icon icon-home" aria-hidden="true">🏠</span>
-      <span class="app-label">홈</span>
-    </button>
-    <button class="nook-app" type="button" data-view="intro">
-      <span class="app-icon icon-intro" aria-hidden="true">🏡</span>
-      <span class="app-label">모임소개</span>
-    </button>
-    <button class="nook-app" type="button" data-view="volunteer">
-      <span class="app-icon icon-volunteer" aria-hidden="true">📅</span>
-      <span class="app-label">봉사안내</span>
-    </button>
-    <button class="nook-app" type="button" data-view="archive">
-      <span class="app-icon icon-archive" aria-hidden="true">📷</span>
-      <span class="app-label">추억앨범</span>
-    </button>
-    <button class="nook-app" type="button" data-view="quiz">
-      <span class="app-icon icon-quiz" aria-hidden="true">💬</span>
-      <span class="app-label">펫티켓 퀴즈</span>
-    </button>
-  </nav>
+  <!-- 메뉴는 로그인 상태에 따라 app.js의 renderNav()가 그립니다.
+       대외용 4개(홈·모임소개·추억앨범·펫티켓 퀴즈) + 로그인 시 『대원 공간』 -->
+  <nav class="nook-nav" id="nookNav" aria-label="마을 메뉴"></nav>
 
   <div class="content" id="content">
     <!-- ============ HOME BOARD ============ -->
@@ -113,15 +95,16 @@
         </div>
         <ul class="board-list" id="homeBoard"></ul>
         <div class="board-foot">
-          <button class="btn btn-ghost btn-sm" type="button" data-view="volunteer">봉사 일정 보기</button>
           <button class="btn btn-ghost btn-sm" type="button" data-view="archive">추억 앨범 보기</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-view="quiz">펫티켓 퀴즈 풀기</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-view="intro">모임소개 보기</button>
         </div>
       </div>
       <div class="card member-cta" id="memberCta">
         <div class="member-cta-icon"><img src="assets/mascot-logo.png" alt="" width="60" height="60"></div>
         <div>
-          <h3>청년회원이라면, 대원 수첩을 열어 봐</h3>
-          <p>내 크루 캐릭터, 출동 도장판, 투명 회비 통장까지 한 번에 확인할 수 있어.</p>
+          <h3>청년회원이라면, 대원 공간에 들어와 봐</h3>
+          <p>대원 여권, 출동 도장판, 봉사 일정 신청, 투명 회비 통장까지 한 곳에 모여 있어.</p>
         </div>
         <button class="btn btn-red btn-sm" type="button" data-action="open-login">대원 로그인</button>
       </div>
@@ -168,9 +151,9 @@
       <div class="card steps-card">
         <div class="card-head"><h2>활동 방식</h2><span class="tag tag-yellow">3단계</span></div>
         <ol class="steps">
-          <li><span class="step-num">1</span><div><h4>일정 확인 &amp; 신청</h4><p>봉사안내 탭에서 날짜와 준비물을 확인하고 참여 신청을 눌러.</p></div></li>
+          <li><span class="step-num">1</span><div><h4>일정 확인 &amp; 신청</h4><p>승인된 대원은 『대원 공간 → 봉사 일정』에서 날짜와 준비물을 확인하고 참여를 신청해.</p></div></li>
           <li><span class="step-num">2</span><div><h4>카풀 타고 출동</h4><p>마전역·계산역에서 모여 차량 2~3대로 함께 이동해. 차비는 회비에서 정산.</p></div></li>
-          <li><span class="step-num">3</span><div><h4>도장 쾅 &amp; 1365 인증</h4><p>봉사 후 대원 수첩에 출동 도장이 찍히고, 1365 자원봉사 실적도 인증돼.</p></div></li>
+          <li><span class="step-num">3</span><div><h4>도장 쾅 &amp; 1365 인증</h4><p>봉사 후 『대원 공간 → 내 수첩』에 출동 도장이 찍히고, 1365 자원봉사 실적도 인증돼.</p></div></li>
         </ol>
       </div>
 
@@ -189,32 +172,6 @@
           <div class="card-head"><h2>우리 마을 크루</h2><span class="tag tag-purple">5종</span></div>
           <div class="crew-grid" id="introCrewGrid"></div>
         </div>
-      </div>
-    </section>
-
-    <!-- ============ VOLUNTEER ============ -->
-    <section class="view" id="view-volunteer" aria-label="봉사안내" hidden>
-      <div class="view-head">
-        <span class="view-emoji" aria-hidden="true">📅</span>
-        <div>
-          <h2>봉사안내</h2>
-          <p>다가오는 보호소 봉사 일정</p>
-        </div>
-      </div>
-      <div class="card notice-strip">
-        <span class="ci">📢</span>
-        <p id="aboutNotice">신청은 <strong>봉사 3일 전</strong>까지! 정원이 차면 대기 명단으로 넘어가.</p>
-      </div>
-      <div class="schedule-list" id="scheduleList"></div>
-      <div class="card tip-card">
-        <div class="card-head"><h2>처음 가는 대원을 위한 준비물</h2><span class="tag tag-mint">체크</span></div>
-        <ul class="checklist">
-          <li>긴팔·긴바지 (털 묻어도 괜찮은 옷)</li>
-          <li>미끄러지지 않는 운동화</li>
-          <li>개인 물병과 간단한 간식</li>
-          <li>손소독제 · 마스크 (선택)</li>
-          <li>아이들에게 줄 간식은 <strong>보호소 규정상 반입 금지</strong></li>
-        </ul>
       </div>
     </section>
 
@@ -259,11 +216,16 @@
       <div class="quiz-result" id="quizResult" hidden></div>
     </section>
 
+    <!-- ============ MEMBER (회원 전용 · 로그인 후) ============ -->
+    <section class="view" id="view-dashboard" aria-label="대원 공간" hidden>
+      <div id="dashboardBody"></div>
+    </section>
+
     <!-- ============ ADMIN (separate screen) ============ -->
     <section class="view view-admin" id="view-admin" aria-label="관리자 화면" hidden>
       <div class="admin-screen">
         <div class="admin-screen-head">
-          <button class="btn btn-ghost btn-sm admin-back" type="button" data-view="dashboard"><span aria-hidden="true">←</span> 일반 화면으로</button>
+          <button class="btn btn-ghost btn-sm admin-back" type="button" data-view="dashboard"><span aria-hidden="true">←</span> 대원 공간으로</button>
           <div class="admin-screen-title">
             <span class="admin-screen-icon" aria-hidden="true">🛠️</span>
             <div>
@@ -277,17 +239,6 @@
       </div>
     </section>
 
-    <!-- ============ DASHBOARD ============ -->
-    <section class="view" id="view-dashboard" aria-label="대원 수첩" hidden>
-      <div class="view-head">
-        <span class="view-emoji" aria-hidden="true">📔</span>
-        <div>
-          <h2>대원 수첩</h2>
-          <p id="dashboardSub">로그인하면 내 기록이 열려</p>
-        </div>
-      </div>
-      <div id="dashboardBody"></div>
-    </section>
   </div>
 </main>
 

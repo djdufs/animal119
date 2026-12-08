@@ -207,6 +207,9 @@
     state.me = null;
     state.members = [];
     state.ledger = [];
+    state.schedules = [];
+    state.summary = { balance: 0, memberCount: 0, totalHours: 0, next: null };
+    memberTab = 'notebook';
     try { localStorage.removeItem(TOKEN_KEY); } catch (err) { /* 무시 */ }
   }
 
@@ -245,6 +248,8 @@
   }
 
   function renderAll() {
+    renderNav();
+    renderHeroCta();
     renderAbout();
     renderHome();
     renderSchedules();
@@ -373,7 +378,6 @@
     setHtml('#aboutJoinNote', esc(a.joinNote));
     setText('#aboutEmail', a.email);
     setText('#aboutHours', a.hoursNote);
-    setHtml('#aboutNotice', esc(a.notice));
     setText('#aboutFooterPlace', a.footerPlace);
     setText('#aboutFooterLead', a.footerLead);
 
@@ -385,7 +389,7 @@
   }
 
   /* ----------------------------- 라우팅 ----------------------------- */
-  var VIEW_NAMES = ['home', 'intro', 'volunteer', 'archive', 'quiz', 'dashboard', 'admin'];
+  var VIEW_NAMES = ['home', 'intro', 'archive', 'quiz', 'dashboard', 'admin'];
   var activeView = 'home';
 
   function isAdmin() {
@@ -394,12 +398,23 @@
   }
 
   function showView(name, opts) {
-    if (VIEW_NAMES.indexOf(name) === -1) name = 'home';
+    if (VIEW_NAMES.indexOf(name) === -1 && name !== 'volunteer') name = 'home';
     // 관리자 화면은 대표만 열 수 있어. 주소로 바로 들어와도 되돌려 보낸다.
     if (name === 'admin' && !isAdmin()) {
       toast('관리자 화면은 대표만 열 수 있어.');
       name = currentUser() ? 'dashboard' : 'home';
     }
+    // 봉사 일정은 대원 공간 안으로 옮겼어. 비로그인은 열 수 없다.
+    if (name === 'volunteer') {
+      if (!currentUser()) {
+        toast('봉사 일정은 승인된 대원의 『대원 공간』에서 볼 수 있어.');
+        name = 'home';
+      } else {
+        name = 'dashboard';
+        memberTab = 'volunteer';
+      }
+    }
+    if (opts && opts.memberTab) memberTab = opts.memberTab;
     activeView = name;
     document.body.classList.toggle('admin-mode', name === 'admin');
     VIEW_NAMES.forEach(function (v) {
@@ -409,8 +424,13 @@
       el.classList.toggle('is-active', on);
       el.hidden = !on;
     });
+    renderNav();
     $$('.nook-app').forEach(function (btn) {
       btn.classList.toggle('is-active', btn.getAttribute('data-view') === name);
+    });
+    $$('.member-tab').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-member-tab') === memberTab);
+      btn.setAttribute('aria-selected', btn.getAttribute('data-member-tab') === memberTab ? 'true' : 'false');
     });
     if (name === 'quiz') {
       if (!quiz.started || (opts && opts.reset)) quiz.start();
@@ -425,6 +445,41 @@
   }
 
   /* ----------------------------- 렌더: 공통 ----------------------------- */
+  /* 대외용 메뉴 4개 + 로그인한 대원에게만 『대원 공간』 */
+  var NAV_PUBLIC = [
+    { view: 'home', icon: '🏠', label: '홈', cls: 'icon-home' },
+    { view: 'intro', icon: '🏡', label: '모임소개', cls: 'icon-intro' },
+    { view: 'archive', icon: '📷', label: '추억앨범', cls: 'icon-archive' },
+    { view: 'quiz', icon: '💬', label: '펫티켓 퀴즈', cls: 'icon-quiz' }
+  ];
+  var NAV_MEMBER = { view: 'dashboard', icon: '🪪', label: '대원 공간', cls: 'icon-member' };
+
+  function renderNav() {
+    var nav = $('#nookNav');
+    if (!nav) return;
+    var items = NAV_PUBLIC.slice();
+    if (currentUser()) items.push(NAV_MEMBER);
+    nav.innerHTML = items.map(function (it) {
+      var on = activeView === it.view;
+      return '<button class="nook-app' + (on ? ' is-active' : '') + '" type="button" data-view="' + it.view + '">' +
+        '<span class="app-icon ' + it.cls + '" aria-hidden="true">' + it.icon + '</span>' +
+        '<span class="app-label">' + it.label + '</span></button>';
+    }).join('');
+  }
+
+  function renderHeroCta() {
+    var box = $('#heroCta');
+    if (!box) return;
+    if (currentUser()) {
+      box.innerHTML = '<button class="btn btn-red" type="button" data-view="dashboard"><span aria-hidden="true">🪪</span> 대원 공간 열기</button>' +
+        '<button class="btn btn-ghost" type="button" data-view="quiz">펫티켓 퀴즈 시작</button>';
+    } else {
+      box.innerHTML = '<button class="btn btn-red" type="button" data-view="quiz">펫티켓 퀴즈 시작</button>' +
+        '<button class="btn btn-ghost" type="button" data-view="intro">모임소개 보기</button>' +
+        '<button class="btn btn-yellow" type="button" data-action="open-login">대원 로그인 · 가입</button>';
+    }
+  }
+
   function renderHeroCrew() {
     var row = $('#heroCrewRow');
     row.innerHTML = CREW_ORDER.map(function (id) {
@@ -461,17 +516,17 @@
     }
   }
 
+  function upcomingSchedules() {
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    return state.schedules.filter(function (s) { return parseDate(s.date) >= today; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  }
+
+  /* 대외용 홈 게시판 — 모임소개·앨범·퀴즈 같은 공개 정보만 싣는다.
+     봉사 일정·회비 잔액은 로그인한 대원의 『대원 공간』에서만 보인다. */
   function renderHome() {
     renderTopbar();
     var items = [];
-    var next = nextSchedule();
-    if (next) {
-      items.push({
-        icon: '🚑',
-        html: '<strong>다음 출동 · ' + esc(next.title) + '</strong>' +
-          '<span class="b-meta">' + dateLabel(next.date) + ' ' + esc(next.time) + ' · ' + esc(next.place) + '</span>'
-      });
-    }
     var latest = state.archive.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
     if (latest) {
       items.push({
@@ -481,44 +536,53 @@
       });
     }
     items.push({
-      icon: '💰',
-      html: '<strong>모임 회비 잔액 ' + won(balance()) + '</strong>' +
-        '<span class="b-meta">입출금·후원 내역 전부 공개 중</span>'
+      icon: '💬',
+      html: '<strong>펫티켓 퀴즈 · 5문제로 내 크루 찾기</strong>' +
+        '<span class="b-meta">결과 카드는 PNG로 저장할 수 있어</span>'
+    });
+    items.push({
+      icon: '🏡',
+      html: '<strong>모임소개 · 청년 자원봉사 &amp; 반려문화 모임</strong>' +
+        '<span class="b-meta">보호소 봉사 · 반려문화 캠페인 · 후원 나눔</span>'
     });
     var me = currentUser();
     if (me) {
       var nextG = nextGrade(me.joins);
       items.push({
-        icon: '📔',
+        icon: '🪪',
         html: '<strong>' + esc(me.name) + ' 대원 · 출동 ' + me.joins + '회 / ' + me.hours + '시간</strong>' +
-          '<span class="b-meta">' + (nextG ? esc(nextG.name) + '까지 ' + (nextG.need - me.joins) + '회 남음' : '최고 등급 달성!') + '</span>'
+          '<span class="b-meta">' + (nextG ? esc(nextG.name) + '까지 ' + (nextG.need - me.joins) + '회 남음' : '최고 등급 달성!') + ' · 대원 공간에서 확인</span>'
       });
     } else {
       items.push({
         icon: '🌱',
-        html: '<strong>펫티켓 퀴즈로 내 크루 찾기</strong>' +
-          '<span class="b-meta">5문제면 끝 · 결과 카드도 저장할 수 있어</span>'
+        html: '<strong>대원 로그인 · 가입</strong>' +
+          '<span class="b-meta">대표 승인을 받으면 대원 공간이 열려</span>'
       });
     }
     $('#homeBoard').innerHTML = items.map(function (it) {
       return '<li><span class="b-icon" aria-hidden="true">' + it.icon + '</span><span>' + it.html + '</span></li>';
     }).join('');
 
+    // 히어로 안내 칩: 대외용에서는 감추고, 로그인한 대원에게만 내 다음 출동을 보여 준다.
     var heroNote = $('#heroNote');
-    if (next) {
-      heroNote.hidden = false;
-      heroNote.textContent = dateLabel(next.date) + ' ' + next.place + ' · ' + dday(next.date);
-    } else {
-      heroNote.hidden = false;
-      heroNote.textContent = '새 봉사 일정을 준비 중이야 · 인스타 DM으로 문의';
+    if (heroNote) {
+      var next = me ? upcomingSchedules()[0] : null;
+      if (next) {
+        heroNote.hidden = false;
+        heroNote.textContent = '내 다음 출동 · ' + dateLabel(next.date) + ' ' + next.time + ' · ' + next.place + ' · ' + dday(next.date);
+      } else {
+        heroNote.hidden = true;
+        heroNote.textContent = '';
+      }
     }
 
     var cta = $('#memberCta');
-    if (me) {
+    if (me && cta) {
       cta.innerHTML = '<div class="member-cta-icon"><img src="' + crewOf(me.crew).img + '" alt=""></div>' +
         '<div><h3>' + esc(me.name) + ' ' + esc(me.role) + ', 오늘도 출동 준비 완료?</h3>' +
         '<p>출동 ' + me.joins + '회 · 누적 ' + me.hours + '시간 · ' + esc(gradeOf(me.joins).name) + '</p></div>' +
-        '<button class="btn btn-red btn-sm" type="button" data-view="dashboard">대원 수첩 열기</button>';
+        '<button class="btn btn-red btn-sm" type="button" data-view="dashboard">대원 공간 열기</button>';
     }
   }
 
@@ -566,16 +630,18 @@
   }
 
   function renderSchedules() {
+    var box = $('#memberScheduleList');
+    if (!box) return;
     var list = state.schedules.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     if (!list.length) {
-      $('#scheduleList').innerHTML = '<div class="card empty-card">' +
+      box.innerHTML = '<div class="card empty-card">' +
         '<span class="empty-emoji" aria-hidden="true">🐾</span>' +
         '<h3>새 봉사 일정을 준비 중이야</h3>' +
         '<p>다음 달 보호소 봉사가 정해지면 여기에서 바로 신청할 수 있어.<br>문의는 인스타그램 DM으로 부탁해.</p>' +
       '</div>';
       return;
     }
-    $('#scheduleList').innerHTML = list.map(scheduleCard).join('');
+    box.innerHTML = list.map(scheduleCard).join('');
   }
 
   /* ----------------------------- 렌더: 앨범 ----------------------------- */
@@ -1018,32 +1084,71 @@
     }, 'image/png');
   }
 
-  /* ----------------------------- 렌더: 대시보드 ----------------------------- */
-  function renderDashboard() {
-    var me = currentUser();
-    var body = $('#dashboardBody');
-    var sub = $('#dashboardSub');
+  /* ----------------------------- 렌더: 대원 공간 (회원 전용) -----------------------------
+     대외용 화면과 구분되는 회원 전용 화면. 승인된 대원이 로그인했을 때만 열린다.
+     『내 수첩』 · 『봉사 일정』 · 『회비 통장』 세 서브탭으로 정리했다. */
+  var memberTab = 'notebook';
+  var MEMBER_TABS = [
+    { id: 'notebook', icon: '📔', label: '내 수첩' },
+    { id: 'volunteer', icon: '📅', label: '봉사 일정' },
+    { id: 'ledger', icon: '💰', label: '회비 통장' }
+  ];
 
-    if (!me) {
-      sub.textContent = '로그인하면 내 기록이 열려';
-      body.innerHTML = '<div class="card locked-card">' +
-        '<img src="assets/mascot-logo.png" alt="">' +
-        '<h3>대원 수첩은 로그인 후에 열려</h3>' +
-        '<p>여권, 출동 도장판, 투명 회비 통장을 확인하고<br>봉사 신청도 바로 할 수 있어.</p>' +
-        '<button class="btn btn-red" type="button" data-action="open-login">대원 로그인</button>' +
-      '</div>';
-      return;
-    }
-
+  function memberHeadHtml(me) {
     var crew = crewOf(me.crew);
     var grade = gradeOf(me.joins);
-    var nextG = nextGrade(me.joins);
-    var toNext = nextG ? nextG.need - me.joins : 0;
-    var progress = nextG ? Math.min(100, Math.round(me.joins / nextG.need * 100)) : 100;
-    sub.textContent = me.name + ' ' + me.role + ' · ' + crew.nick + ' ' + crew.role;
+    return '<div class="member-head">' +
+      '<div class="member-head-label">' +
+        '<span class="member-badge">🪪 회원 전용</span>' +
+        '<span class="member-head-name">대원 공간</span>' +
+      '</div>' +
+      '<div class="member-id">' +
+        '<div class="member-id-photo"><img src="' + crew.img + '" alt="' + esc(crew.name) + ' 크루 캐릭터"></div>' +
+        '<div class="member-id-text">' +
+          '<h2>' + esc(me.name) + ' <small>' + esc(me.role) + '</small></h2>' +
+          '<p>' + esc(crew.name) + ' ' + esc(crew.nick) + ' · ' + grade.icon + ' ' + esc(grade.name) + '</p>' +
+        '</div>' +
+        '<div class="member-id-stats">' +
+          '<span><b>' + me.joins + '</b>출동</span>' +
+          '<span><b>' + me.hours + '</b>시간</span>' +
+          '<span><b>' + longDate(me.joined).slice(2) + '</b>입단</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
 
-    // 여권
-    var passport = '<div class="passport">' +
+  function memberTabsHtml() {
+    return '<div class="member-tabs" role="tablist" aria-label="대원 공간 메뉴">' +
+      MEMBER_TABS.map(function (t) {
+        var on = memberTab === t.id;
+        return '<button class="member-tab' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-member-tab="' + t.id + '">' +
+          '<span aria-hidden="true">' + t.icon + '</span>' + t.label + '</button>';
+      }).join('') +
+    '</div>';
+  }
+
+  function memberNextHtml() {
+    var next = upcomingSchedules()[0];
+    if (!next) {
+      return '<div class="card member-next">' +
+        '<span class="mn-icon" aria-hidden="true">🐾</span>' +
+        '<div class="mn-text"><strong>아직 예정된 봉사가 없어</strong><span>새 일정이 열리면 『봉사 일정』 탭에서 바로 알려 줄게.</span></div>' +
+      '</div>';
+    }
+    var signed = isSignedUp(next.id);
+    return '<div class="card member-next">' +
+      '<span class="mn-icon" aria-hidden="true">🚑</span>' +
+      '<div class="mn-text"><strong>다음 출동 · ' + esc(next.title) + '</strong>' +
+        '<span>' + dateLabel(next.date) + ' ' + esc(next.time) + ' · ' + esc(next.place) + ' · ' + dday(next.date) +
+        (signed ? ' · <b class="mn-on">신청 완료</b>' : '') + '</span></div>' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-member-tab="volunteer">봉사 일정 보기</button>' +
+    '</div>';
+  }
+
+  function passportCard(me) {
+    var crew = crewOf(me.crew);
+    var grade = gradeOf(me.joins);
+    return '<div class="passport">' +
       '<div class="passport-top">' +
         '<div class="passport-photo"><img src="' + crew.img + '" alt="' + esc(crew.name) + ' 크루 캐릭터"></div>' +
         '<div>' +
@@ -1069,8 +1174,12 @@
         '<button class="btn btn-ghost btn-sm" type="button" data-action="logout">로그아웃</button>' +
       '</div>' +
     '</div>';
+  }
 
-    // 도장판
+  function stampCardHtml(me) {
+    var nextG = nextGrade(me.joins);
+    var toNext = nextG ? nextG.need - me.joins : 0;
+    var progress = nextG ? Math.min(100, Math.round(me.joins / nextG.need * 100)) : 100;
     var stamps = '';
     for (var i = 1; i <= STAMP_SLOTS; i++) {
       var on = i <= me.joins;
@@ -1083,7 +1192,7 @@
       return '<span class="badge' + (has ? ' on' : '') + '">' + g.icon + ' ' + esc(g.name) + ' <b>' + g.need + '회</b></span>';
     }).join('');
 
-    var stampCard = '<div class="card stamp-card">' +
+    return '<div class="card stamp-card">' +
       '<div class="board-title">' +
         '<h2>119 마일리지 출동 도장판</h2>' +
         '<span class="tag tag-yellow">' + me.joins + ' / ' + STAMP_SLOTS + '</span>' +
@@ -1093,11 +1202,12 @@
       '<div class="meter-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + progress + '" aria-label="다음 등급까지 진행률"><div class="meter-fill" style="width:' + progress + '%"></div></div>' +
       '<div class="badge-row">' + badgeRow + '</div>' +
     '</div>';
+  }
 
-    // 회비 통장
+  function ledgerCardHtml() {
     var ledger = state.ledger.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-    var ledgerCard = '<div class="card">' +
-      '<div class="card-head"><h2>투명 회비 통장</h2><span class="tag tag-mint">공개</span></div>' +
+    return '<div class="card">' +
+      '<div class="card-head"><h2>투명 회비 통장</h2><span class="tag tag-mint">대원 공개</span></div>' +
       '<div class="ledger-balance"><span>모임 회비 잔액</span><b>' + won(balance()) + '</b></div>' +
       '<ul class="ledger-list">' + ledger.map(function (item) {
         var amt = Number(item.amount);
@@ -1107,23 +1217,47 @@
           '<span class="l-title">' + esc(item.title) + ' <span class="l-kind">' + esc(item.kind) + '</span></span>' +
           '<span class="l-amt ' + cls + '">' + amtText + '</span></li>';
       }).join('') + '</ul>' +
+      '<p class="member-note">회비 잔액과 입출금·후원 내역은 대원에게만 공개돼. 궁금한 내역은 대표에게 물어봐.</p>' +
     '</div>';
+  }
 
-    // 다음 출동 & 신청
-    var upcoming = state.schedules.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 3);
-    var signupCard = '<div class="card">' +
-      '<div class="card-head"><h2>다음 출동 &amp; 신청</h2><span class="tag tag-soft">' + upcoming.length + '건</span></div>' +
-      (upcoming.length
-        ? '<ul class="ledger-list">' + upcoming.map(function (s) {
-            var signed = isSignedUp(s.id);
-            return '<li><span class="l-date">' + dateLabel(s.date) + '</span>' +
-              '<span class="l-title">' + esc(s.title) + ' <span class="l-kind">' + dday(s.date) + '</span></span>' +
-              '<button class="btn btn-sm ' + (signed ? 'btn-cream' : 'btn-red') + '" type="button" data-signup="' + s.id + '">' + (signed ? '취소' : '신청') + '</button></li>';
-          }).join('') + '</ul>'
-        : '<p class="admin-hint">아직 예정된 봉사가 없어. 새 일정이 열리면 알려 줄게.</p>') +
-    '</div>';
+  function volunteerPanelHtml() {
+    var a = about();
+    return '<div class="card notice-strip">' +
+        '<span class="ci">📢</span>' +
+        '<p>' + esc(a.notice) + '</p>' +
+      '</div>' +
+      '<div class="schedule-list" id="memberScheduleList"></div>' +
+      '<div class="card tip-card">' +
+        '<div class="card-head"><h2>처음 가는 대원을 위한 준비물</h2><span class="tag tag-mint">체크</span></div>' +
+        '<ul class="checklist">' +
+          '<li>긴팔·긴바지 (털 묻어도 괜찮은 옷)</li>' +
+          '<li>미끄러지지 않는 운동화</li>' +
+          '<li>개인 물병과 간단한 간식</li>' +
+          '<li>손소독제 · 마스크 (선택)</li>' +
+          '<li>아이들에게 줄 간식은 <strong>보호소 규정상 반입 금지</strong></li>' +
+        '</ul>' +
+      '</div>';
+  }
 
-    // 관리자 화면 진입 카드 (대표만)
+  function renderDashboard() {
+    var me = currentUser();
+    var body = $('#dashboardBody');
+    if (!body) return;
+
+    if (!me) {
+      body.innerHTML = '<div class="card locked-card">' +
+        '<img src="assets/mascot-logo.png" alt="">' +
+        '<h3>대원 공간은 로그인 후에 열려</h3>' +
+        '<p>대원 여권, 출동 도장판, 봉사 일정 신청, 투명 회비 통장을<br>『대원 공간』에서 확인할 수 있어.</p>' +
+        '<button class="btn btn-red" type="button" data-action="open-login">대원 로그인</button>' +
+      '</div>';
+      return;
+    }
+
+    if (!MEMBER_TABS.filter(function (t) { return t.id === memberTab; }).length) memberTab = 'notebook';
+
+    // 대표에게는 관리자 화면으로 가는 문을 대원 공간 위에 열어 둔다.
     var adminEntry = me.admin
       ? '<button class="admin-entry-card" type="button" data-view="admin">' +
           '<span class="aec-icon" aria-hidden="true">🛠️</span>' +
@@ -1132,13 +1266,33 @@
         '</button>'
       : '';
 
-    body.innerHTML = '<div class="dash-stack">' +
-      adminEntry +
-      '<div class="dash-stack" style="grid-column:1/-1;gap:16px;display:grid">' +
-        passport + stampCard +
-      '</div>' +
-      ledgerCard + signupCard +
-    '</div>';
+    var panel;
+    if (memberTab === 'volunteer') {
+      panel = volunteerPanelHtml();
+    } else if (memberTab === 'ledger') {
+      panel = '<div class="dash-stack member-single">' + ledgerCardHtml() + '</div>';
+    } else {
+      panel = memberNextHtml() +
+        '<div class="dash-stack member-grid">' + passportCard(me) + stampCardHtml(me) + '</div>';
+    }
+
+    body.innerHTML = memberHeadHtml(me) + adminEntry + memberTabsHtml() +
+      '<div class="member-panel">' + panel + '</div>';
+
+    if (memberTab === 'volunteer') renderSchedules();
+  }
+
+  function setMemberTab(id) {
+    if (!currentUser()) return;
+    if (!MEMBER_TABS.filter(function (t) { return t.id === id; }).length) return;
+    memberTab = id;
+    renderDashboard();
+    $$('.member-tab').forEach(function (btn) {
+      var on = btn.getAttribute('data-member-tab') === id;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (id === 'volunteer') renderSchedules();
   }
 
   /* ==========================================================================\n     관리자 모드 (대표 전용) — 5개 서브탭
@@ -1894,6 +2048,7 @@
         $('#loginForm').reset();
         $('#loginError').hidden = true;
         toast(data.member.name + ' ' + data.member.role + ' 로그인!');
+        memberTab = 'notebook';
         renderAll();
         showView('dashboard');
       })
@@ -1955,6 +2110,13 @@
 
   /* ----------------------------- 이벤트 ----------------------------- */
   document.addEventListener('click', function (e) {
+    var memberTabBtn = e.target.closest('[data-member-tab]');
+    if (memberTabBtn) {
+      e.preventDefault();
+      setMemberTab(memberTabBtn.getAttribute('data-member-tab'));
+      return;
+    }
+
     var t = e.target.closest('[data-view]');
     if (t) {
       e.preventDefault();

@@ -240,11 +240,12 @@ async function requireAdmin(request, env) {
 }
 
 /* ------------------------------ 공개 / 세션 ------------------------------ */
+/* 대외용 공개 데이터는 about(모임소개 문구)과 archives(추억앨범) 뿐입니다.
+   schedules(봉사 일정)·ledger(회비 통장)·members(대원 목록)·summary(회비 잔액)는
+   비로그인 응답에 절대 싣지 않습니다. 대원은 /api/session 으로 받아 갑니다. */
 async function handlePublic(env) {
-  const [schedules, archives, sum, about] = await Promise.all([
-    loadSchedules(env), loadArchives(env), summary(env), loadAbout(env),
-  ]);
-  return json({ schedules, archives, summary: sum, about });
+  const [archives, about] = await Promise.all([loadArchives(env), loadAbout(env)]);
+  return json({ archives, about });
 }
 
 async function handleLogin(request, env) {
@@ -325,6 +326,20 @@ async function handleLogout(request, env) {
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (token) await env.DB.prepare('DELETE FROM sessions WHERE token = ?1').bind(token).run();
   return json({ ok: true });
+}
+
+/* 대원 본인의 신청 현황만 돌려 주는 호환 엔드포인트. 신청자 명단은 대표만 봅니다. */
+async function handleMemberSignups(request, env) {
+  const me = await currentMember(request, env);
+  if (!me) return fail('로그인이 필요해요.', 401);
+  if ((me.status || 'active') !== 'active') return fail('이용할 수 없는 계정이에요. 대표에게 문의해 주세요.', 403);
+  const schedules = await loadSchedules(env, me.id);
+  return json({
+    schedules: schedules.map((s) => ({
+      scheduleId: s.id, title: s.title, date: s.date, time: s.time,
+      capacity: s.capacity, signupCount: s.signupCount, signedUp: s.signedUp,
+    })),
+  });
 }
 
 async function handleCharacter(request, env) {
@@ -904,7 +919,11 @@ export default {
       if (method === 'POST' && path === '/api/signup') return handleSignup(request, env);
       if (method === 'POST' && path === '/api/login') return handleLogin(request, env);
       if (method === 'POST' && path === '/api/logout') return handleLogout(request, env);
-      if (method === 'GET' && path === '/api/session') return handleSession(request, env);
+      /* 인증된 대원 데이터: /api/session 과 별칭(/api/me, /api/member/dashboard) */
+      if (method === 'GET' && (path === '/api/session' || path === '/api/me' || path === '/api/member/dashboard')) {
+        return handleSession(request, env);
+      }
+      if (method === 'GET' && path === '/api/signups') return handleMemberSignups(request, env);
       if (method === 'POST' && path === '/api/member/character') return handleCharacter(request, env);
       if (method === 'POST' && path === '/api/schedule/apply') return handleApply(request, env);
       if (method === 'POST' && path === '/api/admin/attendance') return handleAttendance(request, env);
