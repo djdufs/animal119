@@ -39,7 +39,7 @@
     <div class="topbar-actions">
       <button class="btn btn-mint btn-sm admin-entry" id="adminButton" type="button" data-view="admin" hidden><span aria-hidden="true">🛠️</span>관리자</button>
       <span class="online-dot" title="마을 운영 중"><i></i>운영 중</span>
-      <button class="btn btn-ghost btn-sm btn-logout" id="logoutButton" type="button" data-action="logout" hidden>로그아웃</button>
+      <button class="btn btn-ghost btn-sm btn-logout" id="logoutButton" type="button" data-action="logout" aria-label="로그아웃" title="로그아웃" hidden><span class="logout-icon" aria-hidden="true">🚪</span><span class="logout-text">로그아웃</span></button>
       <button class="btn btn-yellow btn-login" id="loginButton" type="button" data-action="open-login">대원 로그인</button>
     </div>
   </div>
@@ -151,9 +151,9 @@
       <div class="card steps-card">
         <div class="card-head"><h2>활동 방식</h2><span class="tag tag-yellow">3단계</span></div>
         <ol class="steps">
-          <li><span class="step-num">1</span><div><h4>일정 확인 &amp; 신청</h4><p>승인된 대원은 『대원 공간 → 봉사 일정』에서 날짜와 준비물을 확인하고 참여를 신청해.</p></div></li>
-          <li><span class="step-num">2</span><div><h4>카풀 타고 출동</h4><p>마전역·계산역에서 모여 차량 2~3대로 함께 이동해. 차비는 회비에서 정산.</p></div></li>
-          <li><span class="step-num">3</span><div><h4>도장 쾅</h4><p>봉사 후 『대원 공간 → 내 수첩』에 출동 도장이 찍혀. 모을수록 등급이 올라가.</p></div></li>
+          <li><span class="step-num">1</span><div><h4 id="aboutStep1Title">일정 확인 &amp; 신청</h4><p id="aboutStep1Desc">승인된 대원은 『대원 공간 → 봉사 일정』에서 날짜와 준비물을 확인하고 참여를 신청해.</p></div></li>
+          <li><span class="step-num">2</span><div><h4 id="aboutStep2Title">카풀 타고 출동</h4><p id="aboutStep2Desc">마전역·계산역에서 모여 차량 2~3대로 함께 이동해. 차비는 회비에서 정산.</p></div></li>
+          <li><span class="step-num">3</span><div><h4 id="aboutStep3Title">도장 쾅</h4><p id="aboutStep3Desc">봉사 후 『대원 공간 → 내 수첩』에 출동 도장이 찍혀. 모을수록 등급이 올라가.</p></div></li>
         </ol>
       </div>
 

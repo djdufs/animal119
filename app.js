@@ -66,6 +66,12 @@
     act2Desc: '목줄·배변봉투·펫티켓 안내. 서로의 산책이 편안해지도록 알려.',
     act3Title: '후원·나눔 연결',
     act3Desc: '사료와 담요 후원을 보호소에 투명하게 전달하고 정산을 공개해.',
+    step1Title: '일정 확인 & 신청',
+    step1Desc: '승인된 대원은 『대원 공간 → 봉사 일정』에서 날짜와 준비물을 확인하고 참여를 신청해.',
+    step2Title: '카풀 타고 출동',
+    step2Desc: '마전역·계산역에서 모여 차량 2~3대로 함께 이동해. 차비는 회비에서 정산.',
+    step3Title: '도장 쾅',
+    step3Desc: '봉사 후 『대원 공간 → 내 수첩』에 출동 도장이 찍혀. 모을수록 등급이 올라가.',
     joinNote: '반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.',
     instagram: 'ani_mal119',
     email: 'animal119.crew@gmail.com',
@@ -375,6 +381,12 @@
     setHtml('#aboutAct2Desc', esc(a.act2Desc));
     setHtml('#aboutAct3Title', esc(a.act3Title));
     setHtml('#aboutAct3Desc', esc(a.act3Desc));
+    setHtml('#aboutStep1Title', esc(a.step1Title));
+    setHtml('#aboutStep1Desc', rich(a.step1Desc, 'strong'));
+    setHtml('#aboutStep2Title', esc(a.step2Title));
+    setHtml('#aboutStep2Desc', rich(a.step2Desc, 'strong'));
+    setHtml('#aboutStep3Title', esc(a.step3Title));
+    setHtml('#aboutStep3Desc', rich(a.step3Desc, 'strong'));
     setHtml('#aboutJoinNote', esc(a.joinNote));
     setText('#aboutEmail', a.email);
     setText('#aboutHours', a.hoursNote);
@@ -1586,6 +1598,14 @@
         aboutField('act2Desc', '활동 2 설명', { textarea: true, rows: 2 }) +
         aboutField('act3Title', '활동 3 제목') +
         aboutField('act3Desc', '활동 3 설명', { textarea: true, rows: 2 }) +
+      '</div>' +
+      '<div class="admin-section"><h3>🧭 활동 방식 (3단계)</h3>' +
+        aboutField('step1Title', '1단계 제목') +
+        aboutField('step1Desc', '1단계 설명', { textarea: true, rows: 2 }) +
+        aboutField('step2Title', '2단계 제목') +
+        aboutField('step2Desc', '2단계 설명', { textarea: true, rows: 2 }) +
+        aboutField('step3Title', '3단계 제목') +
+        aboutField('step3Desc', '3단계 설명', { textarea: true, rows: 2 }) +
       '</div>' +
       '<div class="admin-section"><h3>✉️ 가입·문의 안내</h3>' +
         aboutField('joinNote', '새로 오고 싶다면', { textarea: true, rows: 3 }) +

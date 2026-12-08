@@ -203,7 +203,9 @@ p{ margin:0; }
 .btn:disabled, .btn[disabled]{ opacity:.55; transform:none; box-shadow:none; cursor:default; }
 .btn-login{ font-size:13px; padding:9px 15px; }
 .btn-login.is-user{ padding:6px 15px 6px 6px; font-size:12.5px; }
-.btn-logout{ display:none; font-size:12.5px; padding:8px 13px; }
+.btn-logout{ display:none; font-size:12.5px; padding:8px 13px; align-items:center; justify-content:center; gap:5px; }
+.btn-logout .logout-icon{ display:none; font-size:14px; line-height:1; }
+.btn-logout .logout-text{ display:inline; }
 .admin-entry{ font-size:12.5px; padding:8px 14px; }
 
 .topbar-avatar{
@@ -1091,6 +1093,16 @@ body.admin-mode{ padding-bottom:0; }
 }
 
 /* ---------- 모바일: 하단 탭바 ---------- */
+@media (max-width:559px){
+  /* 로그인 상태면 상단 헤더에서 바로 로그아웃 (스크롤 없이) */
+  .btn-logout{
+    display:inline-flex; width:34px; height:34px; padding:0; border-radius:50%;
+    background:var(--paper-mint); color:var(--ink-soft);
+  }
+  .btn-logout .logout-text{ display:none; }
+  .btn-logout .logout-icon{ display:block; }
+}
+
 @media (max-width:720px){
   body{ padding-bottom:104px; }
 
