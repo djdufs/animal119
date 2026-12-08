@@ -655,7 +655,7 @@
       '</div>' +
       '<div class="cal-grid">' +
         ['일', '월', '화', '수', '목', '금', '토'].map(function (w, i) {
-          return '<span class="cal-dow' + (i === 0 ? ' sun' : (i === 6 ? ' sat' : '')) + '">' + w + '</span>';
+          return '<span class="cal-dow' + (i === 0 ? ' is-sun' : (i === 6 ? ' is-sat' : '')) + '">' + w + '</span>';
         }).join('') + cells.join('') +
       '</div>' +
       '<div class="cal-legend">' + SCHEDULE_KINDS.map(function (k) {
@@ -2166,7 +2166,8 @@
     var keys = photoKeysOf(a);
     if (!keys.length) { toast('아직 올린 사진이 없어.'); return; }
     photoState.keys = keys;
-    photoState.index = Math.max(0, Math.min(start || 0, keys.length - 1));
+    var startIdx = (start == null) ? Math.max(0, keys.indexOf(a.photoKey || '')) : start;
+    photoState.index = Math.max(0, Math.min(startIdx || 0, keys.length - 1));
     $('#photoTitle').textContent = a.title;
     $('#photoMeta').textContent = (a.category || '') + ' · ' + longDate(a.date) + ' · 대원 ' + a.people + '명 · 사진 ' + keys.length + '장';
     $('#photoSummary').textContent = a.summary || '';
@@ -2585,7 +2586,7 @@
 
     var archiveOpen = e.target.closest('[data-archive-open]');
     if (archiveOpen) {
-      openPhotoModal(archiveOpen.getAttribute('data-archive-open'), 0);
+      openPhotoModal(archiveOpen.getAttribute('data-archive-open'));
       return;
     }
 

@@ -1082,8 +1082,8 @@ body.admin-mode{ padding-bottom:0; }
 }
 .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin-top:10px; }
 .cal-dow{ text-align:center; font-size:10.5px; font-weight:800; color:var(--ink-faint); padding:4px 0; }
-.cal-dow.sun{ color:#E47B7B; }
-.cal-dow.sat{ color:#6C8CD5; }
+.cal-dow.is-sun{ color:#E47B7B; }
+.cal-dow.is-sat{ color:#6C8CD5; }
 .cal-day{
   position:relative; aspect-ratio:1; border:0; border-radius:12px; background:transparent;
   display:grid; place-items:center; align-content:center; gap:3px; padding:2px;
