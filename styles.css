@@ -808,3 +808,12 @@ p{ margin:0; }
 
 /* 관리자 카드로 스크롤할 때 위쪽 고정 메뉴에 가리지 않게 */
 #adminMode{ scroll-margin-top: 132px; }
+
+.al-main .l-kind, .ledger-list .l-kind{ white-space:nowrap; }
+
+@media (min-width:860px){
+  .member-rows{ grid-template-columns:1fr 1fr; }
+  .pending-list{ grid-template-columns:1fr 1fr; }
+  .about-form{ max-width:780px; }
+  .admin-ledger{ grid-template-columns:1fr 1fr; }
+}
