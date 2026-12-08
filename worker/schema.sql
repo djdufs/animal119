@@ -75,8 +75,34 @@ CREATE TABLE IF NOT EXISTS sessions (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+
+-- 간편 문의함 (비로그인 방문자가 남기는 가입·봉사 문의)
+CREATE TABLE IF NOT EXISTS inquiries (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  contact    TEXT NOT NULL,
+  message    TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'pending',   -- pending | done
+  admin_note TEXT NOT NULL DEFAULT '',
+  agreed_at  TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- 발자취 타임라인 (모임소개 화면)
+CREATE TABLE IF NOT EXISTS timelines (
+  id          TEXT PRIMARY KEY,
+  ym          TEXT NOT NULL,                    -- 'YYYY-MM' 또는 'YYYY'
+  title       TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  icon        TEXT NOT NULL DEFAULT '🐾',
+  sort        INTEGER NOT NULL DEFAULT 0,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE INDEX IF NOT EXISTS idx_signups_schedule ON signups (schedule_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_members_username ON members (lower(username));
 CREATE INDEX IF NOT EXISTS idx_schedules_date ON schedules (date);
 CREATE INDEX IF NOT EXISTS idx_archives_date ON archives (date);
 CREATE INDEX IF NOT EXISTS idx_sessions_member ON sessions (member_id);
+CREATE INDEX IF NOT EXISTS idx_inquiries_status ON inquiries (status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_timelines_ym ON timelines (ym DESC);
