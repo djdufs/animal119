@@ -522,7 +522,9 @@
   function renderIntroCrew() {
     $('#introCrewGrid').innerHTML = CREW_ORDER.map(function (id) {
       var c = CREW[id];
-      return '<div class="crew-tile"><img src="' + c.img + '" alt="' + esc(c.name) + '" loading="lazy"><small>' + esc(c.name) + '</small></div>';
+      return '<div class="crew-tile"><img src="' + c.img + '" alt="' + esc(c.name) + '" loading="lazy">' +
+        '<small>' + esc(c.name) + '</small>' +
+        '<em class="crew-role">' + esc(c.role) + '</em></div>';
     }).join('');
   }
 
@@ -756,7 +758,8 @@
     tabs.innerHTML = GUIDES.map(function (g, i) {
       var on = guideOpen === i;
       return '<button class="guide-tab' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + on + '" data-guide="' + i + '">' +
-        '<span class="gt-icon" aria-hidden="true">' + g.icon + '</span>' + esc(g.label) + '</button>';
+        '<span class="gt-icon" aria-hidden="true">' + g.icon + '</span>' +
+        '<span class="tab-label">' + esc(g.label) + '</span></button>';
     }).join('');
     var g = GUIDES[guideOpen] || GUIDES[0];
     panel.innerHTML = '<div class="guide-head"><h3>' + g.icon + ' ' + esc(g.title) + '</h3><p>' + esc(g.lead) + '</p></div>' +
@@ -1040,9 +1043,12 @@
   }
   function renderArchive() {
     renderFilters();
+    var grid = $('#archiveGrid');
     var list = state.archive.filter(function (a) { return archiveFilter === '전체' || a.category === archiveFilter; });
     list.sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    if (grid) grid.setAttribute('data-count', String(Math.min(list.length, 3)));
     if (!list.length) {
+      if (grid) grid.removeAttribute('data-count');
       $('#archiveGrid').innerHTML = '<div class="card empty-card">' +
         '<span class="empty-emoji" aria-hidden="true">📷</span>' +
         '<h3>' + (state.archive.length ? '이 카테고리엔 아직 사진이 없어' : '앨범을 채울 첫 봉사를 기다리고 있어') + '</h3>' +
@@ -1519,7 +1525,8 @@
       MEMBER_TABS.map(function (t) {
         var on = memberTab === t.id;
         return '<button class="member-tab' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" data-member-tab="' + t.id + '">' +
-          '<span aria-hidden="true">' + t.icon + '</span>' + t.label + '</button>';
+          '<span class="tab-ico" aria-hidden="true">' + t.icon + '</span>' +
+          '<span class="tab-label">' + esc(t.label) + '</span></button>';
       }).join('') +
     '</div>';
   }
@@ -1725,13 +1732,13 @@
       return;
     }
     var tabs = [
-      { id: 'members', label: '👥 계정 관리' },
-      { id: 'schedules', label: '📅 일정 관리' },
-      { id: 'ledger', label: '💰 회비·정산' },
-      { id: 'archive', label: '📸 앨범 관리' },
-      { id: 'inquiries', label: '💌 문의함' },
-      { id: 'public', label: '🌟 대외 설정' },
-      { id: 'about', label: '📝 모임소개' }
+      { id: 'members', icon: '👥', label: '계정 관리' },
+      { id: 'schedules', icon: '📅', label: '일정 관리' },
+      { id: 'ledger', icon: '💰', label: '회비·정산' },
+      { id: 'archive', icon: '📸', label: '앨범 관리' },
+      { id: 'inquiries', icon: '💌', label: '문의함' },
+      { id: 'public', icon: '🌟', label: '대외 설정' },
+      { id: 'about', icon: '📝', label: '모임소개' }
     ];
     var pendingCount = pendingMembers().length;
     var inquiryPending = adminState.inquiryPending || 0;
@@ -1742,7 +1749,8 @@
       if (t.id === 'members' && pendingCount) badge = '<span class="tab-badge">' + pendingCount + '</span>';
       if (t.id === 'inquiries' && inquiryPending) badge = '<span class="tab-badge">' + inquiryPending + '</span>';
       html += '<button class="admin-tab' + (on ? ' is-active' : '') + '" type="button" role="tab" aria-selected="' + on + '" data-admin-tab="' + t.id + '">' +
-        t.label + badge + '</button>';
+        '<span class="tab-ico" aria-hidden="true">' + t.icon + '</span>' +
+        '<span class="tab-label">' + esc(t.label) + '</span>' + badge + '</button>';
     });
     tabsEl.innerHTML = html;
     panel.innerHTML = adminPanelHtml();
