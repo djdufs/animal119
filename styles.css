@@ -467,7 +467,7 @@ p{ margin:0; }
 .intro-lead p{ font-size:13.5px; color:var(--ink-soft); font-weight:500; line-height:1.75; }
 .intro-lead p strong{ color:var(--meadow-deep); font-weight:800; }
 .intro-lead p + p{ margin-top:9px; }
-.intro-mascot{ width:132px; justify-self:center; object-fit:contain; filter:drop-shadow(0 10px 16px rgba(84,116,86,.12)); }
+.intro-mascot{ width:132px; height:auto; justify-self:center; object-fit:contain; filter:drop-shadow(0 10px 16px rgba(84,116,86,.12)); }
 
 .grid-2{ display:grid; gap:16px; margin-top:16px; }
 .grid-3{ display:grid; gap:12px; margin-top:16px; }
