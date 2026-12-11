@@ -36,6 +36,7 @@
       <img src="assets/mascot-logo.png" alt="" width="44" height="44">
       <span class="brand-text">청년모임 애니멀119</span>
     </a>
+    <nav class="top-nav" id="topNav" aria-label="마을 메뉴"></nav>
     <div class="topbar-actions">
       <button class="btn btn-mint btn-sm admin-entry" id="adminButton" type="button" data-view="admin" hidden><span aria-hidden="true">🛠️</span><span>관리자</span></button>
       <button class="btn btn-ghost btn-sm btn-logout" id="logoutButton" type="button" data-action="logout" aria-label="로그아웃" title="로그아웃" hidden><span class="logout-text">로그아웃</span></button>
@@ -53,13 +54,13 @@
         <h1 id="heroTitle">어서 와,<br><em>animal 119</em> 마을에!</h1>
         <p class="hero-desc" id="heroDesc">보호소 청소도, 산책도, 펫티켓 캠페인도.<br>마음을 쓰는 청년들이 모여 만든 작은 마을이야.</p>
         <div class="hero-cta" id="heroCta">
-          <button class="btn btn-red" type="button" data-view="quiz">펫티켓 퀴즈 시작</button>
+          <button class="btn btn-red" type="button" data-view="connect"><span aria-hidden="true">🐾</span> 함께하고 싶어요</button>
           <button class="btn btn-ghost" type="button" data-view="intro">모임소개 보기</button>
-          <button class="btn btn-yellow" type="button" data-action="open-login">대원 로그인 · 가입</button>
         </div>
         <p class="hero-note" id="heroNote" hidden></p>
       </div>
       <div class="hero-art">
+        <p class="hero-bubble" aria-hidden="true">같이 출동할래? <span>🐾</span></p>
         <img class="hero-mascot" src="assets/mascot-logo.png" alt="소방관 헬멧을 쓴 흰 강아지 animal 119 마스코트">
         <div class="crew-row" id="heroCrewRow" aria-label="animal 119 크루 캐릭터 5종"></div>
       </div>
@@ -86,38 +87,55 @@
 
   <div class="content" id="content">
     <!-- ============ HOME BOARD ============ -->
-    <section class="view view-home is-active" id="view-home" aria-label="마을 게시판">
-      <div class="card board-card">
-        <div class="card-head">
-          <h2>마을 게시판</h2>
-          <span class="tag tag-mint">오늘도 평화</span>
-        </div>
-        <ul class="board-list" id="homeBoard"></ul>
-        <div class="board-foot">
-          <button class="btn btn-ghost btn-sm" type="button" data-view="archive">추억 앨범 보기</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-view="quiz">펫티켓 퀴즈 풀기</button>
-          <button class="btn btn-ghost btn-sm" type="button" data-view="connect">문의 · FAQ</button>
-        </div>
-      </div>
-      <div class="card member-cta" id="memberCta">
-        <div class="member-cta-icon"><img src="assets/mascot-logo.png" alt="" width="60" height="60"></div>
-        <div>
-          <h3>청년회원이라면, 대원 공간에 들어와 봐</h3>
-          <p>대원 여권, 출동 도장판, 봉사 일정 신청, 투명 회비 통장까지 한 곳에 모여 있어.</p>
-        </div>
-        <button class="btn btn-red btn-sm" type="button" data-action="open-login">대원 로그인</button>
-      </div>
-
+    <section class="view view-home is-active" id="view-home" aria-label="홈">
       <div class="card impact-card" id="impactCard">
         <div class="card-head">
-          <h2>📊 우리가 함께 쌓은 기록</h2>
+          <h2>우리가 함께 쌓은 기록</h2>
           <span class="tag tag-mint" id="impactSince">함께한 시간</span>
         </div>
         <div class="impact-grid" id="impactGrid"></div>
-        <p class="impact-note">숫자는 봉사 출석과 지난 일정 기록에서 자동으로 쌓여.</p>
       </div>
-    </section>
 
+      <div class="card home-recent" id="homeRecent">
+        <div class="card-head">
+          <h2>최근 활동</h2>
+          <button class="link-btn" type="button" data-view="archive">추억앨범 전체 보기 <span aria-hidden="true">›</span></button>
+        </div>
+        <div class="recent-grid" id="homeRecentGrid"></div>
+      </div>
+
+      <div class="home-acts-wrap">
+        <h2 class="home-sec-title">우리가 하는 일</h2>
+        <div class="grid-3 home-acts" id="homeActs"></div>
+      </div>
+
+      <div class="card quiz-banner">
+        <div class="qb-faces" id="quizBannerFaces" aria-hidden="true"></div>
+        <div class="qb-text">
+          <h2>나는 어떤 크루일까?</h2>
+          <p>펫티켓 5문제를 풀면 나와 닮은 크루 카드가 나와. 결과는 PNG로 저장할 수 있어.</p>
+        </div>
+        <button class="btn btn-purple" type="button" data-view="quiz">퀴즈 풀기</button>
+      </div>
+
+      <div class="card join-card" id="joinCard">
+        <div class="card-head">
+          <h2>함께하는 방법</h2>
+          <span class="tag tag-yellow">경험 없어도 OK</span>
+        </div>
+        <ol class="join-steps">
+          <li><span class="js-num" aria-hidden="true">1</span><div><strong>문의 남기기</strong><span>사이트 문의나 인스타 DM으로</span></div></li>
+          <li><span class="js-num" aria-hidden="true">2</span><div><strong>첫 봉사 함께하기</strong><span>마음만 있으면 누구나</span></div></li>
+          <li><span class="js-num" aria-hidden="true">3</span><div><strong>가입 승인</strong><span>대원 공간이 열려</span></div></li>
+        </ol>
+        <div class="join-actions">
+          <button class="btn btn-red" type="button" data-view="connect">문의 남기기</button>
+          <button class="btn btn-ghost" type="button" data-action="open-login">대원 로그인 · 가입</button>
+        </div>
+      </div>
+
+      <div class="card member-cta" id="memberCta" hidden></div>
+    </section>
     <!-- ============ INTRO ============ -->
     <section class="view" id="view-intro" aria-label="모임소개" hidden>
       <div class="view-head">
