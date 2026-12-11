@@ -10,32 +10,32 @@
   var CREW_ORDER = ['chick', 'bichon', 'firefighter', 'hamster', 'calico'];
   var CREW = {
     chick: {
-      id: 'chick', name: '삐약이', nick: '삐약', role: '새내기 탐험가',
-      color: '#6C8CD5', tint: '#E7EDFB', img: 'assets/crew-chick.png',
+      id: 'chick', name: '삐약이', role: '새내기 탐험가',
+      color: '#6C8CD5', tint: '#E7EDFB', img: 'assets/crew-chick.webp',
       desc: '궁금한 게 많아서 제일 먼저 달려가는 타입. 낯선 곳에서도 먼저 인사하고, 새로 온 대원에게 먼저 말을 걸어. 마을의 분위기를 밝히는 에너지 담당이야.',
       tags: ['먼저 인사하기', '새 대원 길잡이', '현장 분위기 메이커']
     },
     bichon: {
-      id: 'bichon', name: '밥톨이', nick: '몽글', role: '다정한 돌봄 요원',
-      color: '#E8C34A', tint: '#FBF3D4', img: 'assets/crew-bichon.png',
+      id: 'bichon', name: '밥톨이', role: '다정한 돌봄 요원',
+      color: '#E8C34A', tint: '#FBF3D4', img: 'assets/crew-bichon.webp',
       desc: '아이들의 기분을 먼저 알아채는 타입. 손이 느려도 마음이 먼저 가 있어서, 겁먹은 아이도 네 앞에서는 금세 마음을 열어.',
       tags: ['아이 마음 읽기', '포근한 돌봄', '칭찬 부자']
     },
     firefighter: {
-      id: 'firefighter', name: '소방견', nick: '불끈', role: '현장 돌파 대원',
-      color: '#EE7C93', tint: '#FCE3E8', img: 'assets/crew-firefighter.png',
+      id: 'firefighter', name: '소방견', role: '현장 돌파 대원',
+      color: '#EE7C93', tint: '#FCE3E8', img: 'assets/crew-firefighter.webp',
       desc: '무거운 물건, 힘든 청소, 급한 상황에서 제일 먼저 손을 드는 타입. 안전 수칙은 꼭꼭 챙기고, 몸으로 뛰는 걸 두려워하지 않아.',
       tags: ['힘 쓰는 일 1순위', '안전 수칙 준수', '위기 상황 침착']
     },
     hamster: {
-      id: 'hamster', name: '햄식이', nick: '호드득', role: '꼼꼼 기록 담당',
-      color: '#63BF9B', tint: '#DFF4EA', img: 'assets/crew-hamster.png',
+      id: 'hamster', name: '햄식이', role: '꼼꼼 기록 담당',
+      color: '#63BF9B', tint: '#DFF4EA', img: 'assets/crew-hamster.webp',
       desc: '명단, 준비물, 사진, 회비까지 빠짐없이 챙기는 타입. 눈에 안 보이는 일을 조용히 해내서 마을이 굴러가게 만드는 사람이야.',
       tags: ['기록·정산 담당', '준비물 체크', '마무리 깔끔']
     },
     calico: {
-      id: 'calico', name: '삼식이', nick: '나비', role: '마을 안내 대장',
-      color: '#A87FC9', tint: '#F0E4F8', img: 'assets/crew-calico.png',
+      id: 'calico', name: '삼식이', role: '마을 안내 대장',
+      color: '#A87FC9', tint: '#F0E4F8', img: 'assets/crew-calico.webp',
       desc: '길을 잃은 사람을 먼저 알아보고 안내하는 타입. 펫티켓도, 보호소 규칙도 설명을 잘해서 캠페인 부스에서 제일 바쁜 대원이야.',
       tags: ['안내·설명 잘함', '펫티켓 전도사', '일정 정리']
     }
@@ -57,19 +57,19 @@
     heroKicker: '청년 자원봉사 · 반려문화',
     heroTitle: '어서 와,\nanimal 119 마을에!',
     heroDesc: '보호소 청소도, 산책도, 펫티켓 캠페인도.\n마음을 쓰는 청년들이 모여 만든 작은 마을이야.',
-    introTitle: '동물을 좋아하는 마음으로\n동네를 조금 더 다정하게',
-    introBody1: 'animal 119는 청년 자원봉사·반려문화 모임이야. 한 달에 두 번, 인천 지역 보호소를 찾아 청소와 산책을 돕고, 길에서 만난 반려인과 반려동물이 서로 편안한 마을을 만들기 위해 펫티켓 캠페인을 열어.',
-    introBody2: '대원은 20~30대 청년 18명. 각자 본업이 있지만 주말마다 119처럼 달려가는 게 우리 방식이야.',
+    introTitle: '동물을 좋아하는 마음으로\n반려동물과 함께하는 마을을 조금 더 다정하게',
+    introBody1: 'animal 119는 청년 자원봉사·반려문화 모임이야. 여러 보호소를 찾아 청소와 산책을 돕고, 길에서 만난 반려인과 반려동물이 에티켓을 준수하고 배려하는 마을을 만들기 위해 펫티켓 캠페인을 열어.',
+    introBody2: '대원은 20~30대 청년 10명 내외. 각자 본업이 있지만 주말마다 119처럼 달려가는 게 우리 방식이야.',
     act1Title: '보호소 봉사',
     act1Desc: '견사 청소, 물그릇 세척, 아이들 산책까지. 손이 필요한 곳에 손을 보태.',
     act2Title: '반려문화 캠페인',
     act2Desc: '목줄·배변봉투·펫티켓 안내. 서로의 산책이 편안해지도록 알려.',
     act3Title: '후원·나눔 연결',
-    act3Desc: '사료와 담요 후원을 보호소에 투명하게 전달하고 정산을 공개해.',
+    act3Desc: '사료와 패드 등 보호소에 필요한 물품을 모금해 투명하게 전달하고 정산을 공개해.',
     step1Title: '일정 확인 & 신청',
     step1Desc: '승인된 대원은 『대원 공간 → 봉사 일정』에서 날짜와 준비물을 확인하고 참여를 신청해.',
-    step2Title: '카풀 타고 출동',
-    step2Desc: '마전역·계산역에서 모여 차량 2~3대로 함께 이동해. 차비는 회비에서 정산.',
+    step2Title: '봉사장소 집합',
+    step2Desc: '봉사장소로 집합 해. 필요에 따라 차량 카풀 등 모임 내 회원과 같이 이동할 수 있어.',
     step3Title: '도장 쾅',
     step3Desc: '봉사 후 『대원 공간 → 내 수첩』에 출동 도장이 찍혀. 모을수록 등급이 올라가.',
     joinNote: '반려동물을 좋아하는 마음만 있으면 돼. 봉사 경험은 없어도 괜찮아. 인스타그램 DM이나 아래 안내로 문의해 줘.',
@@ -77,12 +77,12 @@
     email: 'animal119.crew@gmail.com',
     hoursNote: '1~2달에 1회 유동적 봉사 · 신입 문의 상시',
     notice: '신청은 봉사 3일 전까지! 정원이 차면 대기 명단으로 넘어가.',
-    footerPlace: '인천 마전동',
-    footerLead: '대표 권영진'
+    footerPlace: '서울',
+    footerLead: '권영진'
   };
   var ABOUT_FIELDS = Object.keys(ABOUT_FALLBACK);
   var CREW_OPTIONS = CREW_ORDER.map(function (id) {
-    return { value: id, label: CREW[id].name + ' · ' + CREW[id].nick };
+    return { value: id, label: CREW[id].name + ' · ' + CREW[id].role };
   });
 
   /* ----------------------------- 약관 / 개인정보 동의 전문 ----------------------------- */
@@ -526,7 +526,7 @@
     var row = $('#heroCrewRow');
     row.innerHTML = CREW_ORDER.map(function (id) {
       var c = CREW[id];
-      return '<span class="crew-chip" title="' + esc(c.nick + ' · ' + c.role) + '">' +
+      return '<span class="crew-chip" title="' + esc(c.name + ' · ' + c.role) + '">' +
         '<img src="' + c.img + '" alt="' + esc(c.name + ' 크루') + '" width="64" height="64" loading="lazy"></span>';
     }).join('');
   }
@@ -1229,7 +1229,7 @@
       '<p class="result-eyebrow">PETIQUETTE RESULT · 5 / 5</p>' +
       '<div class="result-hero">' +
         '<img src="' + crew.img + '" alt="' + esc(crew.name) + ' 크루">' +
-        '<div><h3>나는 「' + esc(crew.nick) + '」<br>' + esc(crew.role) + '!</h3>' +
+        '<div><h3>나는 「' + esc(crew.name) + '」<br>' + esc(crew.role) + '!</h3>' +
         '<p class="result-crew">' + esc(crew.name) + ' 크루 · animal 119</p></div>' +
       '</div>' +
       '<p class="result-desc">' + esc(crew.desc) + '</p>' +
@@ -1344,7 +1344,7 @@
       ctx.textAlign = 'left';
       ctx.fillStyle = '#7B6957';
       ctx.font = '800 22px ' + FONT_STACK;
-      ctx.fillText('나는 「' + crew.nick + '」', px + ps + 34, py + 62);
+      ctx.fillText('나는 「' + crew.name + '」', px + ps + 34, py + 62);
       ctx.fillStyle = '#2C3A47';
       ctx.font = '900 46px ' + FONT_STACK;
       ctx.fillText(crew.role, px + ps + 34, py + 122);
@@ -1450,7 +1450,7 @@
       ctx.fillText(member.name, 272, 168);
       ctx.fillStyle = '#E83E28';
       ctx.font = '800 26px ' + FONT_STACK;
-      ctx.fillText(member.role + ' · ' + crew.nick + ' ' + crew.role, 272, 210);
+      ctx.fillText(member.role + ' · ' + crew.name + ' ' + crew.role, 272, 210);
       ctx.fillStyle = '#7B6957';
       ctx.font = '700 22px ' + FONT_STACK;
       ctx.fillText('칭호: ' + gradeOf(member.joins).name, 272, 250);
@@ -1534,7 +1534,7 @@
         '<div class="member-id-photo"><img src="' + crew.img + '" alt="' + esc(crew.name) + ' 크루 캐릭터"></div>' +
         '<div class="member-id-text">' +
           '<h2>' + esc(me.name) + ' <small>' + esc(me.role) + '</small></h2>' +
-          '<p>' + esc(crew.name) + ' ' + esc(crew.nick) + ' · ' + grade.icon + ' ' + esc(grade.name) + '</p>' +
+          '<p>' + esc(crew.name) + ' · ' + grade.icon + ' ' + esc(grade.name) + '</p>' +
         '</div>' +
         '<div class="member-id-stats">' +
           '<span><b>' + me.joins + '</b>출동</span>' +
@@ -1597,7 +1597,7 @@
         '<div>' +
           '<div class="passport-name">' + esc(me.name) + '</div>' +
           '<div class="passport-title">' + esc(me.role) + ' · ' + esc(grade.name) + '</div>' +
-          '<div class="passport-nick">칭호 「' + esc(crew.nick) + ' ' + esc(crew.role) + '」</div>' +
+          '<div class="passport-nick">칭호 「' + esc(crew.name) + ' ' + esc(crew.role) + '」</div>' +
         '</div>' +
       '</div>' +
       '<div class="passport-grid">' +
@@ -1680,7 +1680,7 @@
 
     if (!me) {
       body.innerHTML = '<div class="card locked-card">' +
-        '<img src="assets/mascot-logo.png" alt="">' +
+        '<img src="assets/mascot-logo.webp" alt="">' +
         '<h3>대원 공간은 로그인 후에 열려</h3>' +
         '<p>대원 여권, 출동 도장판, 일정 캘린더, 투명 회비 통장을<br>『대원 공간』에서 확인할 수 있어.</p>' +
         '<button class="btn btn-red" type="button" data-action="open-login">대원 로그인</button>' +
@@ -2053,7 +2053,7 @@
       var keys = photoKeysOf(a);
       var photo = keys.length
         ? '<img class="ai-thumb" src="' + photoSrc(keys[0]) + '" alt="">'
-        : '<img class="ai-thumb" src="assets/mascot-logo.png" alt="">';
+        : '<img class="ai-thumb" src="assets/mascot-logo-sm.webp" alt="">';
       return '<div class="admin-item">' +
         '<div class="ai-top">' + photo +
           '<div class="ai-info">' +
