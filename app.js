@@ -1556,21 +1556,35 @@
     '</div>';
   }
 
+  /* 다음 출동: 가장 가까운 일정 하나를 크게. 신청 버튼은 일정 카드와 같은 data-signup 을 쓴다. */
   function memberNextHtml() {
     var next = upcomingSchedules()[0];
     if (!next) {
-      return '<div class="card member-next">' +
+      return '<div class="card member-next is-empty">' +
         '<span class="mn-icon" aria-hidden="true">🐾</span>' +
-        '<div class="mn-text"><strong>아직 예정된 봉사가 없어</strong><span>새 일정이 열리면 『봉사 일정』 탭에서 바로 알려 줄게.</span></div>' +
+        '<div class="mn-text"><strong>아직 예정된 봉사가 없어</strong><span>새 일정이 열리면 『일정 캘린더』 탭에서 바로 알려 줄게.</span></div>' +
       '</div>';
     }
     var signed = isSignedUp(next.id);
+    var count = signupCount(next);
+    var cap = Number(next.capacity) || 0;
+    var pct = cap ? Math.min(100, Math.round(count / cap * 100)) : 0;
+    var full = cap && count >= cap;
+    var items = (next.items || []).slice(0, 4);
+    var action = signed
+      ? '<span class="mn-done">✅ 신청 완료 · 카풀에서 만나!</span>' +
+        '<button class="btn btn-ghost btn-sm" type="button" data-signup="' + next.id + '">참여 취소</button>'
+      : '<button class="btn btn-red mn-apply" type="button" data-signup="' + next.id + '"' + (full ? ' disabled aria-disabled="true"' : '') + '>' +
+          (full ? '정원 마감' : '<span aria-hidden="true">🚒</span> 참여 신청') + '</button>';
     return '<div class="card member-next">' +
-      '<span class="mn-icon" aria-hidden="true">🚑</span>' +
-      '<div class="mn-text"><strong>다음 출동 · ' + esc(next.title) + '</strong>' +
-        '<span>' + dateLabel(next.date) + ' ' + esc(next.time) + ' · ' + esc(next.place) + ' · ' + dday(next.date) +
-        (signed ? ' · <b class="mn-on">신청 완료</b>' : '') + '</span></div>' +
-      '<button class="btn btn-ghost btn-sm" type="button" data-member-tab="volunteer">봉사 일정 보기</button>' +
+      '<div class="mn-top"><span class="mn-label">🚑 다음 출동</span><span class="mn-dday">' + dday(next.date) + '</span></div>' +
+      '<h3 class="mn-title">' + esc(next.title) + '</h3>' +
+      '<p class="mn-meta">' + dateLabel(next.date) + ' ' + esc(next.time) + ' · ' + esc(next.place) + '</p>' +
+      (cap ? '<div class="meter mn-meter"><div class="meter-head"><span>모집 ' + count + ' / ' + cap + '명</span><span>' + pct + '%</span></div>' +
+        '<div class="meter-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + cap + '" aria-valuenow="' + count + '" aria-label="모집 현황"><div class="meter-fill" style="width:' + pct + '%"></div></div></div>' : '') +
+      (items.length ? '<div class="mn-items">' + items.map(function (it) { return '<span>' + esc(it) + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="mn-actions">' + action +
+        '<button class="link-btn" type="button" data-member-tab="volunteer">일정 전체 보기 ›</button></div>' +
     '</div>';
   }
 
@@ -1727,7 +1741,7 @@
   var CATEGORY_OPTIONS = ['보호소 봉사', '산책', '캠페인', '교육', '후원', '기타'];
   var KIND_OPTIONS = ['회비', '후원', '지출', '물품'];
 
-  var adminState = { tab: 'members', openSignups: null, openAttendance: null, openMember: null, loadingSchedules: false, inquiries: null, inquiryPending: 0, loadingInquiries: false };
+  var adminState = { tab: 'today', openSignups: null, openAttendance: null, openMember: null, loadingSchedules: false, inquiries: null, inquiryPending: 0, loadingInquiries: false };
 
   function pendingMembers() {
     return state.members.filter(function (m) { return m.status === 'pending'; });
@@ -1757,6 +1771,7 @@
       return;
     }
     var tabs = [
+      { id: 'today', icon: '🌤️', label: '오늘 할 일' },
       { id: 'members', icon: '👥', label: '계정 관리' },
       { id: 'schedules', icon: '📅', label: '일정 관리' },
       { id: 'ledger', icon: '💰', label: '회비·정산' },
@@ -1788,6 +1803,7 @@
   }
 
   function adminPanelHtml() {
+    if (adminState.tab === 'today') return adminTodayHtml();
     if (adminState.tab === 'schedules') return adminSchedulesHtml();
     if (adminState.tab === 'ledger') return adminLedgerHtml();
     if (adminState.tab === 'archive') return adminArchiveHtml();
@@ -1795,6 +1811,54 @@
     if (adminState.tab === 'public') return adminPublicHtml();
     if (adminState.tab === 'about') return adminAboutHtml();
     return adminMembersHtml();
+  }
+
+  /* ---------- 🌤️ 오늘 할 일 ----------
+     처리할 것(가입 승인·새 문의)과 다가오는 일정을 한 화면에 모은다. 숫자 칸을 누르면 해당 탭으로 간다. */
+  function adminTodayHtml() {
+    var pending = pendingMembers();
+    var inq = adminState.inquiries;
+    var inqPending = inq ? inq.filter(function (q) { return q.status === 'pending'; }) : [];
+    var inqCount = inq ? inqPending.length : (adminState.inquiryPending || 0);
+    var soon = new Date(); soon.setHours(0, 0, 0, 0); soon.setDate(soon.getDate() + 14);
+    var upcoming = upcomingSchedules();
+    var within = upcoming.filter(function (sc) { return parseDate(sc.date) <= soon; });
+    var tiles = [
+      { tab: 'members', icon: '⏳', label: '가입 승인 대기', value: pending.length + '명', hot: pending.length > 0, cls: 'tt-coral' },
+      { tab: 'inquiries', icon: '💌', label: '새 문의', value: inqCount + '건', hot: inqCount > 0, cls: 'tt-pink' },
+      { tab: 'schedules', icon: '📅', label: '2주 안 일정', value: within.length + '개', hot: false, cls: 'tt-green' },
+      { tab: 'ledger', icon: '💰', label: '회비 잔액', value: won(balance()), hot: false, cls: 'tt-cream' }
+    ];
+    var html = '<div class="today-head"><div><h3>오늘 할 일</h3><p>처리할 것만 먼저 모아 봤어.</p></div>' +
+      '<button class="btn btn-red btn-sm" type="button" data-admin-tab="schedules">📅 일정 관리로</button></div>' +
+      '<div class="today-tiles">' + tiles.map(function (t) {
+        return '<button class="today-tile ' + t.cls + (t.hot ? ' is-hot' : '') + '" type="button" data-admin-tab="' + t.tab + '">' +
+          '<span class="tt-ico" aria-hidden="true">' + t.icon + '</span>' +
+          '<span class="tt-label">' + t.label + '</span><b class="tt-value">' + esc(t.value) + '</b></button>';
+      }).join('') + '</div>';
+
+    html += '<div class="today-grid">';
+    html += '<section class="today-card"><div class="today-card-head"><h4>⏳ 가입 승인 대기</h4>' +
+      '<button class="link-btn" type="button" data-admin-tab="members">계정 관리 ›</button></div>' +
+      (pending.length ? '<div class="pending-list">' + pending.slice(0, 4).map(pendingRow).join('') + '</div>'
+        : '<p class="today-empty">🐾 기다리는 신청이 없어.</p>') + '</section>';
+    html += '<section class="today-card"><div class="today-card-head"><h4>💌 새 문의</h4>' +
+      '<button class="link-btn" type="button" data-admin-tab="inquiries">문의함 ›</button></div>' +
+      (!inq ? '<p class="today-empty">문의함을 불러오는 중이야…</p>'
+        : (inqPending.length ? '<ul class="today-list">' + inqPending.slice(0, 4).map(function (q) {
+            return '<li><span class="tl-badge">새 문의</span><div><b>' + esc(q.name) + '</b><span>' + esc(String(q.message || '').slice(0, 60)) + '</span></div></li>';
+          }).join('') + '</ul>' : '<p class="today-empty">🐾 처리할 문의가 없어. 깔끔해!</p>')) + '</section>';
+    html += '</div>';
+
+    html += '<section class="today-card"><div class="today-card-head"><h4>📅 다가오는 일정</h4>' +
+      '<button class="link-btn" type="button" data-admin-tab="schedules">신청자·출석 관리 ›</button></div>' +
+      (upcoming.length ? '<ul class="today-list today-sched">' + upcoming.slice(0, 4).map(function (sc) {
+        var cap = Number(sc.capacity) || 0;
+        return '<li><span class="ts-date"><b>' + parseDate(sc.date).getDate() + '</b>' + (parseDate(sc.date).getMonth() + 1) + '월</span>' +
+          '<div><b>' + esc(sc.title) + '</b><span>' + dateLabel(sc.date) + ' ' + esc(sc.time || '') + ' · 신청 ' + signupCount(sc) + (cap ? ' / ' + cap : '') + '명</span></div>' +
+          '<span class="tag tag-soft">' + dday(sc.date) + '</span></li>';
+      }).join('') + '</ul>' : '<p class="today-empty">🐾 예정된 일정이 없어. 새 일정을 열어 볼까?</p>') + '</section>';
+    return html;
   }
 
   /* ---------- 👥 계정 관리 ---------- */
@@ -2940,7 +3004,7 @@
         token = data.token;
         try { localStorage.setItem(TOKEN_KEY, token); } catch (err) { /* 무시 */ }
         applySession(data);
-        adminState.tab = 'members';
+        adminState.tab = 'today';
         adminState.openSignups = null;
         state.adminSchedules = null;
         closeLogin();
@@ -3018,7 +3082,7 @@
   function doLogout() {
     api('/api/logout', { method: 'POST' }).catch(function () { /* 무시 */ }).then(function () {
       clearSession();
-      adminState.tab = 'members';
+      adminState.tab = 'today';
       adminState.openSignups = null;
       state.adminSchedules = null;
       refresh().then(renderAll).catch(function () { useFallback(); renderAll(); });
