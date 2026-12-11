@@ -384,9 +384,9 @@
 
   function renderAbout() {
     var a = about();
-    setHtml('#heroKicker', a.heroKicker.split('·').map(function (part, i, arr) {
-      return '<span>' + esc(part.trim()) + '</span>';
-    }).join(' · '));
+    // 구분 점은 CSS(.kicker span + span::before)가 그린다. 저장 문구에 점이 겹쳐 있어도 빈 조각은 버린다.
+    setHtml('#heroKicker', a.heroKicker.split('·').map(function (part) { return part.trim(); })
+      .filter(Boolean).map(function (part) { return '<span>' + esc(part) + '</span>'; }).join(''));
     setHtml('#heroTitle', lineHtml(a.heroTitle, 'em'));
     setHtml('#heroDesc', lineHtml(a.heroDesc, 'strong'));
     setHtml('#introTitle', lineHtml(a.introTitle, 'strong'));
@@ -484,17 +484,29 @@
   ];
   var NAV_MEMBER = { view: 'dashboard', icon: '🪪', label: '대원 공간', cls: 'icon-member' };
 
+  /* 메뉴는 두 곳에 같은 항목으로 그린다.
+     PC(721px~): 상단 바 안의 알약 메뉴(#topNav) · 모바일(~720px): 하단 탭바(#nookNav) */
   function renderNav() {
-    var nav = $('#nookNav');
-    if (!nav) return;
     var items = NAV_PUBLIC.slice();
     if (currentUser()) items.push(NAV_MEMBER);
-    nav.innerHTML = items.map(function (it) {
-      var on = activeView === it.view;
-      return '<button class="nook-app' + (on ? ' is-active' : '') + '" type="button" data-view="' + it.view + '">' +
-        '<span class="app-icon ' + it.cls + '" aria-hidden="true">' + it.icon + '</span>' +
-        '<span class="app-label">' + it.label + '</span></button>';
-    }).join('');
+    var nav = $('#nookNav');
+    if (nav) {
+      nav.innerHTML = items.map(function (it) {
+        var on = activeView === it.view;
+        return '<button class="nook-app' + (on ? ' is-active' : '') + '" type="button" data-view="' + it.view + '"' + (on ? ' aria-current="page"' : '') + '>' +
+          '<span class="app-icon ' + it.cls + '" aria-hidden="true">' + it.icon + '</span>' +
+          '<span class="app-label">' + it.label + '</span></button>';
+      }).join('');
+    }
+    var top = $('#topNav');
+    if (top) {
+      top.innerHTML = items.map(function (it) {
+        var on = activeView === it.view;
+        return '<button class="top-app' + (on ? ' is-active' : '') + '" type="button" data-view="' + it.view + '"' + (on ? ' aria-current="page"' : '') + '>' +
+          '<span class="top-ico ' + it.cls + '" aria-hidden="true">' + it.icon + '</span>' +
+          '<span>' + it.label + '</span></button>';
+      }).join('');
+    }
   }
 
   function renderHeroCta() {
@@ -504,9 +516,9 @@
       box.innerHTML = '<button class="btn btn-red" type="button" data-view="dashboard"><span aria-hidden="true">🪪</span> 대원 공간 열기</button>' +
         '<button class="btn btn-ghost" type="button" data-view="quiz">펫티켓 퀴즈 시작</button>';
     } else {
-      box.innerHTML = '<button class="btn btn-red" type="button" data-view="quiz">펫티켓 퀴즈 시작</button>' +
-        '<button class="btn btn-ghost" type="button" data-view="intro">모임소개 보기</button>' +
-        '<button class="btn btn-yellow" type="button" data-action="open-login">대원 로그인 · 가입</button>';
+      // 로그인은 상단 바에 있으니 히어로는 두 개만: 함께하기(문의) · 모임소개
+      box.innerHTML = '<button class="btn btn-red" type="button" data-view="connect"><span aria-hidden="true">🐾</span> 함께하고 싶어요</button>' +
+        '<button class="btn btn-ghost" type="button" data-view="intro">모임소개 보기</button>';
     }
   }
 
@@ -558,48 +570,55 @@
      봉사 일정·회비 잔액은 로그인한 대원의 『대원 공간』에서만 보인다. */
   function renderHome() {
     renderTopbar();
-    var items = [];
-    var latest = state.archive.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
-    if (latest) {
-      items.push({
-        icon: '📷',
-        html: '<strong>새 앨범 · ' + esc(latest.title) + '</strong>' +
-          '<span class="b-meta">' + dateLabel(latest.date) + ' · 대원 ' + latest.people + '명</span>'
-      });
-    }
-    items.push({
-      icon: '💬',
-      html: '<strong>펫티켓 퀴즈 · 5문제로 내 크루 찾기</strong>' +
-        '<span class="b-meta">결과 카드는 PNG로 저장할 수 있어</span>'
-    });
-    items.push({
-      icon: '🏡',
-      html: '<strong>모임소개 · 청년 자원봉사 &amp; 반려문화 모임</strong>' +
-        '<span class="b-meta">보호소 봉사 · 반려문화 캠페인 · 후원 나눔</span>'
-    });
-    items.push({
-      icon: '💌',
-      html: '<strong>문의 · FAQ</strong>' +
-        '<span class="b-meta">궁금한 건 바로 확인하고, 인스타 DM 없이도 남길 수 있어</span>'
-    });
     var me = currentUser();
-    if (me) {
-      var nextG = nextGrade(me.joins);
-      items.push({
-        icon: '🪪',
-        html: '<strong>' + esc(me.name) + ' 대원 · 출동 ' + me.joins + '회 / ' + me.hours + '시간</strong>' +
-          '<span class="b-meta">' + (nextG ? esc(nextG.name) + '까지 ' + (nextG.need - me.joins) + '회 남음' : '최고 등급 달성!') + ' · 대원 공간에서 확인</span>'
-      });
-    } else {
-      items.push({
-        icon: '🌱',
-        html: '<strong>대원 로그인 · 가입</strong>' +
-          '<span class="b-meta">대표 승인을 받으면 대원 공간이 열려</span>'
-      });
+
+    // 최근 활동: 앨범 최신 3건 (사진이 없으면 크루 캐릭터로 채움)
+    var recent = state.archive.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 3);
+    var recentGrid = $('#homeRecentGrid');
+    if (recentGrid) {
+      recentGrid.setAttribute('data-count', String(recent.length));
+      recentGrid.innerHTML = recent.length ? recent.map(function (a) {
+        var c = crewOf(a.crew);
+        var keys = photoKeysOf(a);
+        var first = a.photoKey && keys.indexOf(a.photoKey) !== -1 ? a.photoKey : keys[0];
+        var img = first
+          ? '<img class="photo" src="' + photoSrc(first) + '" alt="' + esc(a.title) + ' 활동 사진" loading="lazy">'
+          : '<img src="' + c.img + '" alt="" loading="lazy">';
+        return '<article class="recent-item" data-archive-open="' + a.id + '" role="button" tabindex="0" aria-label="' + esc(a.title) + ' 사진 보기">' +
+          '<div class="recent-thumb' + (first ? ' has-photo' : '') + '" style="background:' + c.tint + '">' + img + '</div>' +
+          '<div class="recent-body">' +
+            '<span class="tag tag-soft">' + esc(a.category) + '</span>' +
+            '<h3>' + esc(a.title) + '</h3>' +
+            '<p>' + dateLabel(a.date) + ' · 대원 ' + a.people + '명</p>' +
+          '</div>' +
+        '</article>';
+      }).join('') : '<p class="recent-empty"><span aria-hidden="true">📷</span> 첫 활동 사진을 기다리고 있어. 다녀온 날의 이야기가 여기에 모일 거야.</p>';
     }
-    $('#homeBoard').innerHTML = items.map(function (it) {
-      return '<li><span class="b-icon" aria-hidden="true">' + it.icon + '</span><span>' + it.html + '</span></li>';
-    }).join('');
+
+    // 우리가 하는 일: 모임소개와 같은 문구(관리자 『모임소개』 탭에서 고침)
+    var acts = $('#homeActs');
+    if (acts) {
+      var a = about();
+      acts.innerHTML = [
+        { icon: '🧹', cls: 'act-green', t: a.act1Title, d: a.act1Desc },
+        { icon: '🐕', cls: 'act-sky', t: a.act2Title, d: a.act2Desc },
+        { icon: '🤝', cls: 'act-cream', t: a.act3Title, d: a.act3Desc }
+      ].map(function (x) {
+        return '<article class="card act-card"><span class="act-ico ' + x.cls + '" aria-hidden="true">' + x.icon + '</span>' +
+          '<div><h3>' + esc(x.t) + '</h3><p>' + esc(x.d) + '</p></div></article>';
+      }).join('');
+    }
+
+    var faces = $('#quizBannerFaces');
+    if (faces && !faces.childElementCount) {
+      faces.innerHTML = CREW_ORDER.map(function (id) {
+        return '<img src="' + CREW[id].img + '" alt="" width="44" height="44" loading="lazy">';
+      }).join('');
+    }
+
+    // 비회원에게는 『함께하는 방법』, 로그인한 대원에게는 대원 공간 바로가기
+    var join = $('#joinCard');
+    if (join) join.hidden = !!me;
 
     // 히어로 안내 칩: 대외용에서는 감추고, 로그인한 대원에게만 내 다음 출동을 보여 준다.
     var heroNote = $('#heroNote');
@@ -615,6 +634,7 @@
     }
 
     var cta = $('#memberCta');
+    if (cta) cta.hidden = !me;
     if (me && cta) {
       cta.innerHTML = '<div class="member-cta-icon"><img src="' + crewOf(me.crew).img + '" alt=""></div>' +
         '<div><h3>' + esc(me.name) + ' ' + esc(me.role) + ', 오늘도 출동 준비 완료?</h3>' +
@@ -637,6 +657,11 @@
       { icon: '🐾', label: '함께한 활동', value: Number(im.activities || 0), unit: '회' },
       { icon: '🏡', label: '함께한 곳', value: Number(im.partners || 0), unit: '곳' }
     ];
+    // 아직 0인 숫자는 '기록 준비 중'으로 비워 두지 않고 숨긴다. 전부 0이면 카드째 숨김.
+    cards = cards.filter(function (c) { return c.value > 0; });
+    var card = $('#impactCard');
+    if (card) card.hidden = !cards.length;
+    grid.setAttribute('data-count', String(cards.length));
     grid.innerHTML = cards.map(function (c) {
       var has = c.value > 0;
       return '<div class="impact-stat">' +
@@ -3573,8 +3598,8 @@
 
   /* ----------------------------- 시작 ----------------------------- */
   function firstLoadNotice() {
-    var el = $('#homeBoard');
-    if (el) el.innerHTML = '<li><span class="b-icon" aria-hidden="true">⏳</span><span>마을 소식을 불러오는 중이야…</span></li>';
+    var el = $('#homeRecentGrid');
+    if (el) el.innerHTML = '<p class="recent-empty"><span aria-hidden="true">⏳</span> 마을 소식을 불러오는 중이야…</p>';
   }
 
   function init() {
